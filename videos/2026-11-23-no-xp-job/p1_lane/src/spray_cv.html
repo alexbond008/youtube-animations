@@ -1,0 +1,141 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="head.css"></head>
+<body><div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="lib.js"></script>
+<script>
+// Clip A: one generic CV sprayed at three different engineering jobs -> "No match".
+// Beat times (s, clip-relative). Edit here to retime.
+const T = {cvIn:0.0, spray0:0.75, spray1:2.1, jobs:[3.5,4.6,5.0], noMatch:[6.6,6.85,7.1], end:7.5};
+
+// ---------- layers ----------
+const trailsL=el('g'), sprayL=el('g'), cvL=el('g'), jobsL=el('g'), flyL=el('g'), tagsL=el('g');
+
+// ---------- generic CV card ----------
+const CV={x:300,y:236,w:430,h:560};
+const cvRoot=el('g',{},cvL);
+card(cvRoot,0,0,CV.w,CV.h);
+el('circle',{cx:64,cy:70,r:32,fill:'#2A2A30'},cvRoot);
+el('rect',{x:112,y:50,width:190,height:16,rx:8,fill:'#34343C'},cvRoot);
+el('rect',{x:112,y:78,width:120,height:12,rx:6,fill:'#2A2A30'},cvRoot);
+txt(cvRoot,'Generic CV',{x:32,y:170,'font-size':44,'font-weight':800,fill:'#C9C9D1'});
+el('line',{x1:32,y1:196,x2:CV.w-32,y2:196,stroke:C.border,'stroke-width':2},cvRoot);
+[[226,[300,250,330]],[350,[280,320,200]],[460,[310,240]]].forEach(([y,ls])=>{
+  el('rect',{x:32,y,width:120,height:14,rx:7,fill:'#3A3A44'},cvRoot);
+  ls.forEach((w,i)=>el('rect',{x:32,y:y+30+i*24,width:w,height:10,rx:5,fill:'#26262D'},cvRoot));
+});
+// applications counter chip
+const ctr=el('g',{},cvL);
+el('rect',{x:0,y:0,width:430,height:64,rx:32,fill:C.card,stroke:C.border,filter:'url(#shadowS)'},ctr);
+txt(ctr,'Applications sent',{x:30,y:42,'font-size':26,'font-weight':500,fill:C.sec});
+const ctrNum=txt(ctr,'0',{x:400,y:43,'font-size':30,'font-weight':500,fill:C.text,'text-anchor':'end',class:'mono'});
+
+// ---------- mini CV (copy) ----------
+function miniCV(parent){
+  const g=el('g',{},parent);
+  el('rect',{x:-40,y:-52,width:80,height:104,rx:9,fill:'#1D1D22',stroke:'#3A3A44','stroke-width':1.5,filter:'url(#shadowS)'},g);
+  el('circle',{cx:-22,cy:-32,r:9,fill:'#34343C'},g);
+  el('rect',{x:-8,y:-37,width:36,height:7,rx:3.5,fill:'#3A3A44'},g);
+  [-10,4,18,32].forEach((y,i)=>el('rect',{x:-26,y,width:[52,44,52,36][i],height:6,rx:3,fill:'#2E2E36'},g));
+  return g;
+}
+
+// ---------- job cards ----------
+const JOB={x:1130,w:640,h:184,ys:[166,448,730]};
+const JOBS=[
+  {title:'Software engineer',req:'Python · APIs',color:C.blue,icon:'code'},
+  {title:'Electrical engineer',req:'Circuits · PCB',color:C.amber,icon:'bolt'},
+  {title:'Mechanical engineer',req:'CAD · FEA',color:C.green,icon:'gear'},
+];
+function gearPath(r1,r2,n){let d='';for(let i=0;i<n*2;i++){const a0=(i/(n*2))*Math.PI*2,a1=((i+1)/(n*2))*Math.PI*2;const r=i%2?r1:r2;const p0=[Math.cos(a0+0.08)*r,Math.sin(a0+0.08)*r],p1=[Math.cos(a1-0.08)*r,Math.sin(a1-0.08)*r];d+=(i?'L':'M')+p0[0].toFixed(1)+','+p0[1].toFixed(1)+'L'+p1[0].toFixed(1)+','+p1[1].toFixed(1);}return d+'Z';}
+JOBS.forEach((j,i)=>{
+  const y=JOB.ys[i];
+  j.root=el('g',{},jobsL);
+  j.inner=el('g',{},j.root);
+  j.rect=card(j.inner,0,0,JOB.w,JOB.h);
+  const tile=el('g',{transform:'translate(90,46)'},j.inner);
+  el('rect',{width:92,height:92,rx:18,fill:mix(j.color,C.card,0.82),stroke:mix(j.color,C.card,0.5)},tile);
+  if(j.icon==='code') txt(tile,'</>',{x:46,y:58,'text-anchor':'middle','font-size':34,'font-weight':500,class:'mono',fill:j.color});
+  if(j.icon==='bolt') el('path',{d:'M52 16 L28 52 L44 52 L38 76 L64 38 L48 38 Z',fill:j.color},tile);
+  if(j.icon==='gear'){const gg=el('g',{transform:'translate(46,46)'},tile);el('path',{d:gearPath(22,29,8),fill:j.color},gg);el('circle',{r:9,fill:mix(j.color,C.card,0.82)},gg);j.gear=gg;}
+  txt(j.inner,'JOB POSTING',{x:210,y:68,'font-size':20,'font-weight':600,fill:C.dim,'letter-spacing':2});
+  txt(j.inner,j.title,{x:210,y:112,'font-size':38,'font-weight':700,fill:C.text});
+  txt(j.inner,j.req,{x:210,y:152,'font-size':24,'font-weight':400,fill:j.color,class:'mono'});
+  // target slot for the flying copy
+  j.slot={x:JOB.x+14,y:y+JOB.h/2+4};
+  j.y=y;
+  // trail
+  j.trail=el('path',{fill:'none',stroke:'#5A5A66','stroke-width':3,'stroke-dasharray':'2 12','stroke-linecap':'round'},trailsL);
+  j.fly=miniCV(flyL);
+  // tag
+  j.tag=el('g',{},tagsL);
+  el('rect',{x:-104,y:-26,width:208,height:52,rx:26,fill:mix(C.red,C.bg,0.78),stroke:C.red,'stroke-width':2,filter:'url(#shadowS)'},j.tag);
+  el('circle',{cx:-68,cy:0,r:15,fill:C.red},j.tag);
+  el('path',{d:'M-74,-6 L-62,6 M-62,-6 L-74,6',stroke:'#1A0A08','stroke-width':3.6,'stroke-linecap':'round'},j.tag);
+  txt(j.tag,'No match',{x:-42,y:9,'font-size':26,'font-weight':700,fill:'#FFD3CF'});
+});
+const SRC={x:CV.x+CV.w-20,y:CV.y+CV.h/2-40};
+function qbez(p0,c,p1,u){return {x:(1-u)**2*p0.x+2*(1-u)*u*c.x+u*u*p1.x,y:(1-u)**2*p0.y+2*(1-u)*u*c.y+u*u*p1.y};}
+
+// spray copies (0.75–2.1): thrown "everywhere", fading off
+const SPRAY=[[-38,640],[22,700],[-70,520],[48,640],[-12,760],[64,560],[-52,700]].map(([ang,dist],i)=>({ang,dist,t0:T.spray0+i*0.2,rot:(i%2?1:-1)*(10+i*4),g:miniCV(sprayL)}));
+
+function render(tt){
+  const t=Math.min(tt,T.end);
+  // CV
+  const cvP=L_IN(t,0.4,0.4);
+  cvRoot.setAttribute('transform',popT(CV.x+CV.w/2,CV.y+CV.h/2,cvP,`translate(${-CV.w/2},${-CV.h/2})`));
+  cvRoot.setAttribute('opacity',cvP);
+  const cP=E(t,0.55,0.33);
+  ctr.setAttribute('transform',`translate(${CV.x},${CV.y+CV.h+34+ (1-cP)*10})`);
+  ctr.setAttribute('opacity',cP);
+  // counter: fast while spraying, then a slow trickle to the end
+  let n=0;
+  if(t>T.spray0) n=Math.floor(clamp((t-T.spray0)/(T.spray1-T.spray0))*36);
+  if(t>T.spray1) n=36+Math.floor((t-T.spray1)/0.33);
+  const nShow = n + JOBS.filter(j=>t>=j.arrive).length*0; // copies to jobs already counted in the trickle
+  ctrNum.textContent=String(nShow);
+
+  // spray
+  SPRAY.forEach(s=>{
+    const u=prog(t,s.t0,0.75);
+    if(u<=0||u>=1){s.g.setAttribute('opacity',0);return;}
+    const e=ease(u), a=s.ang*Math.PI/180;
+    const x=SRC.x+Math.cos(a)*s.dist*e, y=SRC.y+Math.sin(a)*s.dist*e;
+    s.g.setAttribute('transform',`translate(${x},${y}) rotate(${s.rot*e}) scale(${lerp(0.9,0.7,e)})`);
+    s.g.setAttribute('opacity',Math.min(1,u*6)*(1-clamp((u-0.45)/0.55)));
+  });
+
+  // jobs
+  JOBS.forEach((j,i)=>{
+    const land=T.jobs[i];
+    const p=L_IN(t,land,0.33);
+    j.root.setAttribute('transform',popT(JOB.x+JOB.w/2,j.y+JOB.h/2,p,`translate(${-JOB.w/2},${-JOB.h/2})`));
+    j.root.setAttribute('opacity',p);
+    if(j.gear) j.gear.setAttribute('transform',`translate(46,46) rotate(${t*18})`);
+    // flying copy: launches as the card lands, arrives 0.6 s later
+    const f0=land+0.05, fd=0.6;
+    const u=prog(t,f0,fd), e=easeIO(u);
+    const c={x:(SRC.x+j.slot.x)/2, y:(SRC.y+j.slot.y)/2-120};
+    const pos=qbez(SRC,c,j.slot,e);
+    const nm=L_IN(t,T.noMatch[i],0.3);
+    j.fly.setAttribute('transform',`translate(${pos.x},${pos.y}) rotate(${lerp(-8,6,e)}) scale(${lerp(1,0.92,e)})`);
+    j.fly.setAttribute('opacity',t<f0?0:lerp(1,0.75,nm));
+    // dashed trail (drawn behind the copy, then flows)
+    const N=28; let d='';
+    for(let k=0;k<=N;k++){const q=qbez(SRC,c,j.slot,e*k/N);d+=(k?'L':'M')+q.x.toFixed(1)+','+q.y.toFixed(1);}
+    j.trail.setAttribute('d',t<f0?'':d);
+    j.trail.setAttribute('stroke-dashoffset',-t*28);
+    j.trail.setAttribute('opacity',lerp(0.9,0.45,nm));
+    j.trail.setAttribute('stroke',mix('#5A5A66',C.red,nm*0.5));
+    // no-match tag + red-tinted border
+    j.rect.setAttribute('stroke',mix(C.border,C.red,nm*0.7));
+    j.rect.setAttribute('stroke-width',1+nm);
+    const tx=JOB.x+JOB.w-120, ty=j.y;
+    j.tag.setAttribute('transform',`translate(${tx},${ty}) scale(${lerp(1.25,1,nm)})`);
+    j.tag.setAttribute('opacity',clamp(nm*1.6));
+  });
+}
+window.render=render;
+window.DURATION=T.end+1.0;
+window.ready=fontsReady().then(()=>{render(0);return true;});
+</script></body></html>

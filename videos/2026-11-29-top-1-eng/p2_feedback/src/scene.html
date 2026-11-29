@@ -1,0 +1,587 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/Inter-Regular.woff2)}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/Inter-Medium.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/Inter-SemiBold.woff2)}
+@font-face{font-family:Inter;font-weight:700;src:url(fonts/Inter-Bold.woff2)}
+@font-face{font-family:Inter;font-weight:800;src:url(fonts/Inter-ExtraBold.woff2)}
+@font-face{font-family:JBM;font-weight:400;src:url(fonts/JetBrainsMono-Regular.woff2)}
+@font-face{font-family:JBM;font-weight:500;src:url(fonts/JetBrainsMono-Medium.woff2)}
+html,body{margin:0;padding:0;overflow:hidden;background:#0E0E10}
+#stage{position:relative;background-color:#0E0E10;
+  background-image:radial-gradient(circle,#23232A 1.2px,transparent 1.5px);background-size:24px 24px;background-position:12px 12px}
+svg{display:block}
+text{font-family:Inter}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:JBM}
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script>
+// p2_feedback: two scenes sharing one stage.
+//   scene=loop : feedback loop (v1 -> user -> "it's bad" -> gift -> improve x4 -> v4 + happy user)
+//   scene=pay  : starts on loop's last frame; payment link -> test frame -> pay -> "Payment received" -> Real + revenue
+// Beat times (seconds from first spoken word) live in TL (loop) and TP (pay).
+const Q = new URLSearchParams(location.search);
+const W = +(Q.get('w')||1920), H = +(Q.get('h')||1080);
+const SCENE = Q.get('scene')||'loop';
+const stage = document.getElementById('stage');
+stage.style.width = W+'px'; stage.style.height = H+'px';
+const svg = document.getElementById('svg');
+svg.setAttribute('width',W); svg.setAttribute('height',H); svg.setAttribute('viewBox','0 0 1920 1080');
+
+const C = {bg:'#0E0E10',card:'#16161A',border:'#2A2A30',text:'#F5F5F7',sec:'#A1A1AA',
+  acc:'#D97757',blue:'#4DA3FF',green:'#3DDC97',red:'#FF5A4E',amber:'#F5B800',row:'#1C1C21',edge:'#3A3A44',dim:'#5A5A64',bar:'#2E2E36'};
+
+// ---------- helpers ----------
+const NS='http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent=svg){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;}
+function txt(parent, s, attrs){const e=el('text',attrs,parent);e.textContent=s;return e;}
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+function bez(x1,y1,x2,y2){return function(x){if(x<=0)return 0;if(x>=1)return 1;let t=x;for(let i=0;i<14;i++){const cx=3*x1*t*(1-t)**2+3*x2*t*t*(1-t)+t**3-x;const dx=3*x1*(1-t)**2+6*(x2-x1)*t*(1-t)+3*(1-x2)*t*t;if(Math.abs(dx)<1e-6)break;t-=cx/dx;t=clamp(t);}return 3*y1*t*(1-t)**2+3*y2*t*t*(1-t)+t**3;}}
+const ease=bez(.2,.8,.2,1);
+const easeIO=bez(.65,0,.35,1);
+const easeIn=bez(.5,0,.9,.4);
+const prog=(t,s,d)=>clamp((t-s)/d);
+const E=(t,s,d)=>ease(prog(t,s,d));
+function mix(hexA,hexB,u){u=clamp(u);const a=parseInt(hexA.slice(1),16),b=parseInt(hexB.slice(1),16);const r=Math.round(lerp(a>>16,b>>16,u)),g=Math.round(lerp((a>>8)&255,(b>>8)&255,u)),bl=Math.round(lerp(a&255,b&255,u));return '#'+((1<<24)+(r<<16)+(g<<8)+bl).toString(16).slice(1);}
+const pulse=(t,s,d)=>{const p=(t-s)/d;if(p<0||p>1)return 0;return p<1/6?Math.sin(p*3*Math.PI):(1-(p-1/6)/(5/6))**1.5;};
+function qpt(p0,p1,p2,u){return [(1-u)**2*p0[0]+2*u*(1-u)*p1[0]+u*u*p2[0],(1-u)**2*p0[1]+2*u*(1-u)*p1[1]+u*u*p2[1]];}
+function qpath(p0,p1,p2,u0,u1,n=40){let d='';for(let i=0;i<=n;i++){const u=lerp(u0,u1,i/n);const p=qpt(p0,p1,p2,u);d+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}return d;}
+const set=(e,o)=>{for(const k in o)e.setAttribute(k,o[k]);};
+// pop-in helper: scale .92->1 + fade, landing at s+d
+const pop=(t,s,d=0.3)=>E(t,s,d);
+
+// ---------- defs ----------
+const defs=el('defs');
+defs.innerHTML=`
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="20" stdDeviation="30" flood-color="#000" flood-opacity=".55"/></filter>
+<filter id="shadowS" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+<radialGradient id="glow"><stop offset="0" stop-color="${C.acc}" stop-opacity=".5"/><stop offset=".45" stop-color="${C.acc}" stop-opacity=".16"/><stop offset="1" stop-color="${C.acc}" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowG"><stop offset="0" stop-color="${C.green}" stop-opacity=".45"/><stop offset=".45" stop-color="${C.green}" stop-opacity=".14"/><stop offset="1" stop-color="${C.green}" stop-opacity="0"/></radialGradient>
+`;
+let uid=0;
+function card(parent,x,y,w,h,attrs={}){
+  return el('rect',Object.assign({x,y,width:w,height:h,rx:16,fill:C.card,stroke:C.border,'stroke-width':1.5,filter:'url(#shadow)'},attrs),parent);
+}
+function person(parent, r){
+  const g=el('g',{},parent);
+  const halo=el('circle',{r:r*1.7,fill:'url(#glowG)',opacity:0},g);
+  const disc=el('circle',{r,fill:C.row,'stroke-width':Math.max(3,r*0.05)},g);
+  const id='pc'+(uid++);
+  const cp=el('clipPath',{id},defs); el('circle',{r:r*0.95},cp);
+  const inner=el('g',{'clip-path':`url(#${id})`},g);
+  const sh=el('ellipse',{cx:0,cy:r*0.9,rx:r*0.64,ry:r*0.55},inner);
+  const hd=el('circle',{cx:0,cy:-r*0.15,r:r*0.3},g);
+  return {g,halo,setColor(c,u){disc.setAttribute('stroke',c);disc.setAttribute('fill',mix(C.row,c,0.16*u+0.04));sh.setAttribute('fill',c);hd.setAttribute('fill',c);}};
+}
+// speech bubble outline path (rounded rect + tail on bottom edge)
+function bubblePath(x0,y0,x1,y1,r,a,b,tx,ty){
+  return `M${x0+r} ${y0} H${x1-r} Q${x1} ${y0} ${x1} ${y0+r} V${y1-r} Q${x1} ${y1} ${x1-r} ${y1} H${b} L${tx} ${ty} L${a} ${y1} H${x0+r} Q${x0} ${y1} ${x0} ${y1-r} V${y0+r} Q${x0} ${y0} ${x0+r} ${y0} Z`;
+}
+const CHECK='M-12 1 L-4 9 L12 -9';
+const CROSS='M-9 -9 L9 9 M9 -9 L-9 9';
+
+// ======================================================================
+// Shared layout
+// ======================================================================
+const CARD0=[960,540], CARD1=[700,500];      // v1 card start (centre) -> working position
+const USER=[1400,620], UR=100;
+const BUB=[1440,330], BW=540, BH=140;        // bubble centre/size; tail tip at user
+const TIP=[1376-BUB[0],478-BUB[1]];
+const TX=-BW/2+44;
+const ARC_TOP={p0:[998,452],p1:[1145,372],p2:[1290,548]};   // card -> user
+const ARC_BOT={p0:[1302,692],p1:[1150,812],p2:[996,650]};   // user -> card (feedback)
+const TILE_PATH={p0:[930,470],p1:[1120,360],p2:[1252,642]};
+const QV=[0.18,0.38,0.58,0.78,0.95];
+
+// --- app card (generic web app) ---
+function appCard(parent){
+  const root=el('g',{},parent);
+  const glow=el('rect',{x:-300,y:-220,width:600,height:440,rx:40,fill:C.acc,filter:'url(#soft)',opacity:0},root);
+  card(root,-280,-200,560,400);
+  const ring=el('rect',{x:-280,y:-200,width:560,height:400,rx:16,fill:'none',stroke:C.acc,'stroke-width':3.5,opacity:0},root);
+  el('line',{x1:-280,y1:-148,x2:280,y2:-148,stroke:C.border,'stroke-width':1.5},root);
+  [0,1,2].forEach(i=>el('circle',{cx:-250+i*24,cy:-174,r:7,fill:C.edge},root));
+  el('rect',{x:-150,y:-189,width:300,height:30,rx:15,fill:C.row,stroke:C.border,'stroke-width':1.5},root);
+  // tiny lock in address pill
+  const lk=el('g',{transform:'translate(-128,-174) scale(.8)'},root);
+  el('rect',{x:-8,y:-2,width:16,height:12,rx:3,fill:C.dim},lk);
+  el('path',{d:'M-5 -2 V-6 A5 5 0 0 1 5 -6 V-2',fill:'none',stroke:C.dim,'stroke-width':2.5},lk);
+  el('rect',{x:-108,y:-178,width:120,height:8,rx:4,fill:C.edge},root);
+  txt(root,'My App',{x:-250,y:-90,'font-size':36,'font-weight':800,fill:C.text});
+  // version badge
+  const badge=el('g',{},root);
+  el('rect',{x:-46,y:-25,width:92,height:50,rx:25,fill:C.acc},badge);
+  const bt=txt(badge,'v1',{x:0,y:11,'text-anchor':'middle','font-size':30,'font-weight':800,fill:'#fff',class:'tnum'});
+  // UI elements: [cx,cy,w,h,crook dx,dy,rot]
+  const parts=[];
+  function part(cx,cy,w,h,dx,dy,rot,rx){const g=el('g',{},root);const r=el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx},g);parts.push({g,r,cx,cy,dx,dy,rot});return parts[parts.length-1];}
+  const head=part(-250+160,-56,320,22,22,6,-3,11);
+  const s1=part(-250+200,-22,400,13,-4,6,2,6.5);
+  const s2=part(-250+140,2,280,13,36,4,-3,6.5);
+  // button
+  const btn=el('g',{},root);
+  const btnR=el('rect',{x:-90,y:-27,width:180,height:54,rx:12},btn);
+  const btnT=txt(btn,'Start',{x:0,y:10,'text-anchor':'middle','font-size':28,'font-weight':700});
+  parts.push({g:btn,cx:-250+90,cy:50,dx:40,dy:10,rot:6,isBtn:true});
+  // feature tiles + empty dashed slots
+  const tiles=[-170,0,170].map((x,i)=>{
+    const slot=el('rect',{x:x-75,y:92,width:150,height:76,rx:12,fill:'none',stroke:C.dim,'stroke-width':2,'stroke-dasharray':'7 7'},root);
+    const g=el('g',{},root);
+    el('rect',{x:-75,y:-38,width:150,height:76,rx:12,fill:C.row,stroke:C.border,'stroke-width':1.5},g);
+    const ic=el('circle',{cx:-38,cy:0,r:16},g);
+    const ck=el('path',{d:'M-46 0 L-40 6 L-30 -6',fill:'none',stroke:'#fff','stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+    el('rect',{x:-12,y:-12,width:66,height:9,rx:4.5,fill:C.edge},g);
+    el('rect',{x:-12,y:4,width:44,height:9,rx:4.5,fill:C.bar},g);
+    return {slot,g,ic,ck,x,y:130,col:[C.blue,C.green,C.acc][i]};
+  });
+  function setQ(q){
+    const crook=clamp(1-q/2);
+    const col=clamp((q-1)/2);
+    for(const p of parts){
+      p.g.setAttribute('transform',`translate(${p.cx+p.dx*crook},${p.cy+p.dy*crook}) rotate(${p.rot*crook})`);
+    }
+    head.r.setAttribute('fill',mix(C.bar,C.text,col));
+    s1.r.setAttribute('fill',mix(C.bar,'#4A4A54',col));
+    s2.r.setAttribute('fill',mix(C.bar,'#4A4A54',col));
+    const b=clamp(q-2);
+    btnR.setAttribute('fill',mix(C.bar,C.acc,b));
+    btnT.setAttribute('fill',mix(C.dim,'#FFFFFF',Math.max(b,col*0.6)));
+    tiles.forEach((tl,i)=>{
+      const v=clamp((q-(1.5+i*0.5))/0.5);
+      tl.g.setAttribute('transform',`translate(${tl.x},${tl.y+lerp(10,0,v)}) scale(${lerp(0.9,1,v)})`);
+      tl.g.setAttribute('opacity',v);
+      tl.slot.setAttribute('opacity',(1-v)*0.8);
+      const ic=clamp(q-3);
+      tl.ic.setAttribute('fill',mix(C.edge,tl.col,ic));
+      tl.ck.setAttribute('opacity',ic);
+    });
+  }
+  return {root,glow,ring,badge,bt,setQ};
+}
+
+// ======================================================================
+// Scene 1: feedback loop
+// ======================================================================
+const TL={glide:[0.2,0.4],user:[0.55,0.35],tile:[0.6,1.0],tap0:1.6,
+  bubble:4.12,type:[5.46,6.06],red:5.76,meter:[6.55,0.4],
+  gift:[8.44,0.3],arcs:[9.4,0.3],collapse:[9.8,0.22],
+  imp:[10.4,11.5,12.2,13.2],fly:0.45,
+  happy:13.7,check:14.05,end:15.2};
+const TEXT1='honestly… it’s bad';
+
+function buildLoop(){
+  const L={};
+  // layers (fade wrappers used by the pay scene)
+  L.fArcs=el('g'); L.fMeter=el('g'); L.cardL=el('g'); L.fUser=el('g'); L.fBub=el('g'); L.fly=el('g');
+  // arcs
+  L.arcTopBase=el('path',{fill:'none',stroke:C.edge,'stroke-width':3,'stroke-linecap':'round'},L.fArcs);
+  L.arcTopFlow=el('path',{fill:'none',stroke:C.sec,'stroke-width':3,'stroke-dasharray':'6 14','stroke-linecap':'round'},L.fArcs);
+  L.arcBotBase=el('path',{fill:'none',stroke:mix(C.edge,C.acc,0.3),'stroke-width':4,'stroke-linecap':'round'},L.fArcs);
+  L.arcBotFlow=el('path',{fill:'none',stroke:C.acc,'stroke-width':4,'stroke-dasharray':'8 14','stroke-linecap':'round'},L.fArcs);
+  L.headTop=el('path',{d:'M-12 -10 L2 0 L-12 10',fill:'none',stroke:C.sec,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'},L.fArcs);
+  L.headBot=el('path',{d:'M-13 -11 L2 0 L-13 11',fill:'none',stroke:C.acc,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'},L.fArcs);
+  L.arcLab=txt(L.fArcs,'feedback',{x:1150,y:808,'text-anchor':'middle','font-size':28,'font-weight':600,fill:C.acc});
+  // quality meter (above the card)
+  L.meter=el('g',{},L.fMeter);
+  txt(L.meter,'Quality',{x:420,y:226,'font-size':28,'font-weight':600,fill:C.sec});
+  L.pct=txt(L.meter,'18%',{x:980,y:226,'text-anchor':'end','font-size':28,'font-weight':700,fill:C.text,class:'tnum'});
+  el('rect',{x:420,y:242,width:560,height:18,rx:9,fill:C.row,stroke:C.border,'stroke-width':1.5},L.meter);
+  L.bar=el('rect',{x:420,y:242,width:100,height:18,rx:9},L.meter);
+  L.barGlow=el('rect',{x:420,y:236,width:100,height:30,rx:15,filter:'url(#soft)',opacity:0},L.meter);
+  // card
+  L.card=appCard(L.cardL);
+  // user
+  L.userG=el('g',{},L.fUser);
+  L.user=person(L.userG,UR); L.user.setColor(C.blue,1);
+  L.userLab=txt(L.userG,'A user',{x:0,y:UR+50,'text-anchor':'middle','font-size':32,'font-weight':600,fill:C.text});
+  // mini v1 tile (handoff)
+  L.tile=el('g',{opacity:0},L.fUser);
+  el('rect',{x:-80,y:-54,width:160,height:108,rx:12,fill:C.card,stroke:C.border,'stroke-width':1.5,filter:'url(#shadowS)'},L.tile);
+  el('line',{x1:-80,y1:-30,x2:80,y2:-30,stroke:C.border,'stroke-width':1.5},L.tile);
+  [0,1,2].forEach(i=>el('circle',{cx:-64+i*12,cy:-42,r:3.5,fill:C.edge},L.tile));
+  el('rect',{x:-62,y:-16,width:84,height:10,rx:5,fill:C.bar,transform:'rotate(-4)'},L.tile);
+  el('rect',{x:-62,y:2,width:100,height:7,rx:3.5,fill:C.bar},L.tile);
+  el('rect',{x:-62,y:20,width:52,height:18,rx:5,fill:C.bar,transform:'rotate(5 -36 29)'},L.tile);
+  const mb=el('g',{transform:'translate(48,-42)'},L.tile);
+  el('rect',{x:-24,y:-9,width:48,height:18,rx:9,fill:C.acc},mb);
+  txt(mb,'v1',{x:0,y:6,'text-anchor':'middle','font-size':15,'font-weight':800,fill:'#fff'});
+  L.taps=[0,1].map(()=>el('circle',{r:10,fill:'none',stroke:C.blue,'stroke-width':3,opacity:0},L.tile));
+  // bubble 1 ("it's bad")
+  const bp=bubblePath(-BW/2,-BH/2,BW/2,BH/2,24,TIP[0]-34,TIP[0]+18,TIP[0],TIP[1]);
+  L.b1=el('g',{opacity:0},L.fBub);
+  L.b1glow=el('path',{d:bp,fill:C.acc,filter:'url(#soft)',opacity:0},L.b1);
+  L.b1body=el('path',{d:bp,fill:C.card,stroke:C.border,'stroke-width':2.5,filter:'url(#shadowS)'},L.b1);
+  L.dots=[-34,0,34].map(x=>el('circle',{cx:x,cy:0,r:9,fill:C.sec},L.b1));
+  L.b1t=txt(L.b1,'',{x:TX,y:14,'font-size':42,'font-weight':600,fill:C.text});
+  L.cur=el('rect',{x:0,y:-22,width:16,height:42,rx:2,fill:C.acc,opacity:0},L.b1);
+  L.red=el('g',{opacity:0},L.b1);
+  el('circle',{r:30,fill:C.red},L.red);
+  el('path',{d:CROSS,fill:'none',stroke:'#fff','stroke-width':5.5,'stroke-linecap':'round'},L.red);
+  L.gift=el('g',{opacity:0},L.b1);
+  el('circle',{r:30,fill:C.acc},L.gift);
+  const gg=el('g',{fill:'none',stroke:'#fff','stroke-width':3.2,'stroke-linejoin':'round','stroke-linecap':'round'},L.gift);
+  el('rect',{x:-12,y:-3,width:24,height:16,rx:2},gg);
+  el('rect',{x:-15,y:-9,width:30,height:6,rx:2},gg);
+  el('path',{d:'M0 -9 V13'},gg);
+  el('path',{d:'M0 -9 C-6 -18 -14 -13 0 -9 C14 -13 6 -18 0 -9'},gg);
+  // bubble 2 (happy)
+  L.b2=el('g',{opacity:0},L.fBub);
+  L.b2glow=el('path',{d:bp,fill:C.green,filter:'url(#soft)',opacity:0},L.b2);
+  el('path',{d:bp,fill:mix(C.card,C.green,0.10),stroke:C.green,'stroke-width':2.5,filter:'url(#shadowS)'},L.b2);
+  txt(L.b2,'honestly… love it',{x:TX,y:14,'font-size':42,'font-weight':600,fill:C.text});
+  L.ok=el('g',{opacity:0},L.b2);
+  el('circle',{r:30,fill:C.green},L.ok);
+  L.okP=el('path',{d:CHECK,fill:'none',stroke:'#0E0E10','stroke-width':5.5,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':40},L.ok);
+  // flying feedback pellets
+  L.pellets=TL.imp.map((b,i)=>{
+    const g=el('g',{opacity:0},L.fly);
+    const s=i===0?1.15:0.85;
+    el('rect',{x:-36*s,y:-26*s,width:72*s,height:52*s,rx:12*s,fill:mix(C.card,C.acc,0.25),stroke:C.acc,'stroke-width':2.5,filter:'url(#shadowS)'},g);
+    el('rect',{x:-22*s,y:-12*s,width:44*s,height:5*s,rx:2.5*s,fill:C.text,opacity:.85},g);
+    el('rect',{x:-22*s,y:-1*s,width:34*s,height:5*s,rx:2.5*s,fill:C.text,opacity:.6},g);
+    el('rect',{x:-22*s,y:10*s,width:40*s,height:5*s,rx:2.5*s,fill:C.text,opacity:.6},g);
+    return g;
+  });
+  return L;
+}
+
+function loopRender(L){
+  return function(t, noClamp){
+    if(!noClamp) t=Math.min(t,TL.end);
+    // ---- card position + quality ----
+    const gp=easeIO(prog(t,TL.glide[0],TL.glide[1]));
+    const cx=lerp(CARD0[0],CARD1[0],gp), cy=lerp(CARD0[1],CARD1[1],gp);
+    let q=0, bump=0;
+    TL.imp.forEach((b,i)=>{ q+=E(t,b-0.02,0.32); bump=Math.max(bump,pulse(t,b-0.02,0.45)); });
+    L.card.setQ(q);
+    L.card.root.setAttribute('transform',`translate(${cx},${cy}) scale(${1+0.035*bump})`);
+    L.card.ring.setAttribute('opacity',clamp(bump*1.1));
+    const settled=E(t,TL.imp[3],0.6);
+    L.card.glow.setAttribute('opacity',0.28*bump+settled*0.10*(0.7+0.3*Math.sin(t*2.4)));
+    const ver=q>=3.5?4:q>=2.5?3:q>=1.5?2:1;
+    L.card.bt.textContent='v'+ver;
+    let vb=0; [TL.imp[1],TL.imp[2],TL.imp[3]].forEach(b=>vb=Math.max(vb,pulse(t,b+0.1,0.4)));
+    L.card.badge.setAttribute('transform',`translate(206,-102) scale(${1+0.22*vb})`);
+
+    // ---- quality meter ----
+    const mp=E(t,TL.meter[0],TL.meter[1]);
+    L.meter.setAttribute('opacity',mp);
+    L.meter.setAttribute('transform',`translate(0,${lerp(10,0,mp)})`);
+    const qi=Math.min(3,Math.floor(q)), qf=q-qi;
+    const qv=lerp(QV[qi],QV[Math.min(4,qi+1)],qf);
+    const bc=q<2?mix(C.red,C.amber,q/2):mix(C.amber,C.green,(q-2)/2);
+    L.bar.setAttribute('width',560*qv); L.bar.setAttribute('fill',bc);
+    L.barGlow.setAttribute('width',560*qv); L.barGlow.setAttribute('fill',bc);
+    L.barGlow.setAttribute('opacity',0.7*bump);
+    L.pct.textContent=Math.round(qv*100)+'%';
+    L.pct.setAttribute('fill',mix(C.text,bc,bump));
+
+    // ---- user ----
+    const up=pop(t,TL.user[0],TL.user[1]);
+    const bob=Math.sin((t-1.0)*2.0)*6*E(t,1.0,0.6);
+    L.userG.setAttribute('transform',`translate(${USER[0]},${USER[1]+lerp(18,0,up)+bob}) scale(${lerp(0.92,1,up)})`);
+    L.userG.setAttribute('opacity',up);
+    const hp=E(t,TL.check,0.5);
+    L.user.halo.setAttribute('opacity',hp*(0.75+0.25*Math.sin((t-TL.check)*2.6)));
+    // handoff tile: card -> user, lands on "someone"
+    const tp=prog(t,TL.tile[0],TL.tile[1]-TL.tile[0]);
+    const tu=easeIO(tp);
+    const tileOut=E(t,TL.bubble-0.1,0.3);
+    if(t<TL.tile[0]||tileOut>=1){L.tile.setAttribute('opacity',0);}
+    else{
+      const [x,y]=qpt(TILE_PATH.p0,TILE_PATH.p1,TILE_PATH.p2,tu);
+      const sc=lerp(0.55,1,E(tp,0,0.5))*lerp(1,0.85,tileOut);
+      L.tile.setAttribute('transform',`translate(${x},${y+(tp>=1?bob:0)}) rotate(${lerp(-8,-4,tu)}) scale(${sc})`);
+      L.tile.setAttribute('opacity',clamp(tp/0.15)*(1-tileOut));
+      // taps while the user tries it
+      L.taps.forEach((c,j)=>{
+        let best=0,r=10;
+        for(let k=0;k<5;k++){const s=TL.tap0+k*0.62+j*0.31;const a=(t-s)/0.5;if(a>=0&&a<1){best=1-a;r=10+26*ease(a);}}
+        set(c,{cx:j?28:-24,cy:j?18:-6,r,opacity:0.9*best});
+      });
+    }
+
+    // ---- bubble 1 ----
+    const b1in=pop(t,TL.bubble,0.3);
+    const col=E(t,TL.collapse[0],TL.collapse[1]);
+    const bs=lerp(0.92,1,b1in)*lerp(1,0.12,easeIn(prog(t,TL.collapse[0],TL.collapse[1])));
+    // collapse toward the tail tip
+    const ox=TIP[0]*(1-bs), oy=TIP[1]*(1-bs);
+    const gift=E(t,TL.gift[0],TL.gift[1]);
+    const gb=gift*(0.75+0.25*Math.sin((t-TL.gift[0]-TL.gift[1])*2.8));
+    L.b1.setAttribute('transform',`translate(${BUB[0]+ox},${BUB[1]+oy+bob*0.5}) scale(${bs})`);
+    L.b1.setAttribute('opacity',b1in*(1-col));
+    L.b1body.setAttribute('fill',mix(C.card,C.acc,0.2*gift));
+    L.b1body.setAttribute('stroke',mix(C.border,C.acc,gift));
+    L.b1body.setAttribute('stroke-width',2.5+1*gift);
+    L.b1glow.setAttribute('opacity',0.55*gb);
+    // typing dots until the text starts
+    const ty=prog(t,TL.type[0],TL.type[1]-TL.type[0]);
+    const dotsOn=t<TL.type[0]?1:0;
+    L.dots.forEach((d,j)=>{const ph=(t*2.6-j*0.22)%1;d.setAttribute('opacity',dotsOn*(0.35+0.65*Math.max(0,Math.sin(ph*Math.PI))));d.setAttribute('cy',-11*Math.max(0,Math.sin(ph*Math.PI))*dotsOn);});
+    const n=Math.round(ty*TEXT1.length);
+    L.b1t.textContent=t<TL.type[0]?'':TEXT1.slice(0,n);
+    const tw=n?L.b1t.getComputedTextLength():0;
+    const curOn=t>=TL.type[0]-0.05 && t<TL.gift[0];
+    const blink=(t<TL.type[1]+0.05)?1:(((t-TL.type[1])%0.8)<0.45?1:0);
+    L.cur.setAttribute('x',TX+tw+6);
+    L.cur.setAttribute('opacity',curOn?blink:0);
+    // red mark lands on "it's bad", becomes a gift on "best thing you can get"
+    const rp=pop(t,TL.red,0.3);
+    const rpl=pulse(t,TL.red+0.3,0.5);
+    const redScale=lerp(0.4,1,rp)*(1+0.12*rpl)*(1+0.04*Math.sin((t-6.5)*3)*E(t,6.5,0.3)*(1-gift));
+    L.red.setAttribute('transform',`translate(${BW/2-14},${-BH/2+10}) scale(${redScale*lerp(1,0.6,gift)}) rotate(${-20*gift})`);
+    L.red.setAttribute('opacity',rp*(1-gift));
+    const gs=lerp(0.6,1,gift)*(1+0.18*pulse(t,TL.gift[0]+TL.gift[1]-0.05,0.5));
+    L.gift.setAttribute('transform',`translate(${BW/2-14},${-BH/2+10}) scale(${gs}) rotate(${lerp(20,0,gift)})`);
+    L.gift.setAttribute('opacity',gift);
+    L.b1t.setAttribute('fill',C.text);
+
+    // ---- loop arcs ----
+    const ap=easeIO(prog(t,TL.arcs[0],TL.arcs[1]));
+    const vis=ap>0?1:0;
+    L.fArcs.setAttribute('opacity',vis);
+    const dTop=qpath(ARC_TOP.p0,ARC_TOP.p1,ARC_TOP.p2,0,Math.max(ap,0.001));
+    const dBot=qpath(ARC_BOT.p0,ARC_BOT.p1,ARC_BOT.p2,0,Math.max(ap,0.001));
+    L.arcTopBase.setAttribute('d',dTop); L.arcTopFlow.setAttribute('d',dTop);
+    L.arcBotBase.setAttribute('d',dBot); L.arcBotFlow.setAttribute('d',dBot);
+    L.arcTopFlow.setAttribute('stroke-dashoffset',-t*50);
+    L.arcBotFlow.setAttribute('stroke-dashoffset',-t*60);
+    function head(h,A,u){const p=qpt(A.p0,A.p1,A.p2,u);const p2=qpt(A.p0,A.p1,A.p2,Math.max(0,u-0.02));const a=Math.atan2(p[1]-p2[1],p[0]-p2[0])*180/Math.PI;h.setAttribute('transform',`translate(${p[0]},${p[1]}) rotate(${a})`);h.setAttribute('opacity',clamp(ap*3));}
+    head(L.headTop,ARC_TOP,Math.max(ap,0.02)); head(L.headBot,ARC_BOT,Math.max(ap,0.02));
+    L.arcLab.setAttribute('opacity',E(t,TL.arcs[0]+0.2,0.3));
+
+    // ---- pellets (feedback flowing into the product) ----
+    TL.imp.forEach((b,i)=>{
+      const g=L.pellets[i];
+      const s0=b-TL.fly;
+      const p=(t-s0)/TL.fly;
+      if(p<0||p>=1){g.setAttribute('opacity',0);return;}
+      const u=easeIO(p);
+      const [x,y]=qpt(ARC_BOT.p0,ARC_BOT.p1,ARC_BOT.p2,u);
+      g.setAttribute('transform',`translate(${x},${y}) scale(${lerp(0.7,1,E(p,0,0.3))*lerp(1,0.6,clamp((p-0.7)/0.3))})`);
+      g.setAttribute('opacity',clamp(p/0.15)*(1-clamp((p-0.85)/0.15)));
+    });
+
+    // ---- bubble 2 (happy + check) ----
+    const h2=pop(t,TL.happy,0.3);
+    L.b2.setAttribute('transform',`translate(${BUB[0]},${BUB[1]+lerp(12,0,h2)+bob*0.5}) scale(${lerp(0.92,1,h2)})`);
+    L.b2.setAttribute('opacity',h2);
+    const cp=pop(t,TL.check,0.3);
+    const cpl=pulse(t,TL.check+0.25,0.6);
+    L.ok.setAttribute('transform',`translate(${BW/2-14},${-BH/2+10}) scale(${lerp(0.4,1,cp)*(1+0.15*cpl)})`);
+    L.ok.setAttribute('opacity',cp);
+    L.okP.setAttribute('stroke-dashoffset',40*(1-E(t,TL.check+0.08,0.3)));
+    L.b2glow.setAttribute('opacity',0.35*hp*(0.7+0.3*Math.sin((t-TL.check)*2.6)));
+  };
+}
+
+// ======================================================================
+// Scene 2: payment = the real test
+// ======================================================================
+const TP={fade:0.05,chip:[0.75,0.3],frame:[2.3,0.3],panel:[4.26,0.3],cur:[4.7,0.6],click:5.42,
+  proc:5.55,paid:6.6,boom:7.0,real:[8.35,0.25],rev:[8.6,8.85,9.05],end:9.3};
+const PANEL=[1390,500], NOTE=[1390,175];
+const FR={x0:386,y0:262,x1:1014,y1:778};
+
+function buildPay(L){
+  const P={};
+  // dashed test frame (behind card)
+  P.frameL=el('g'); svg.insertBefore(P.frameL,L.cardL);
+  const fw=FR.x1-FR.x0, fh=FR.y1-FR.y0, per=2*(fw+fh-4*26)+2*Math.PI*26;
+  P.frameGlow=el('rect',{x:FR.x0,y:FR.y0,width:fw,height:fh,rx:26,fill:'none',stroke:C.acc,'stroke-width':14,filter:'url(#soft)',opacity:0},P.frameL);
+  P.frame=el('rect',{x:FR.x0,y:FR.y0,width:fw,height:fh,rx:26,fill:'none','stroke-width':3,'stroke-linecap':'round'},P.frameL);
+  P.per=per;
+  // connector chip -> panel
+  P.conn=el('path',{d:'M852 716 C 980 716, 1040 600, 1168 600',fill:'none',stroke:C.acc,'stroke-width':3,'stroke-dasharray':'3 11','stroke-linecap':'round',opacity:0});
+  // payment link chip (attached to card bottom)
+  P.chip=el('g',{opacity:0});
+  P.chipRing=el('rect',{x:-150,y:-30,width:300,height:60,rx:30,fill:'none',stroke:C.acc,'stroke-width':3,opacity:0},P.chip);
+  el('rect',{x:-150,y:-30,width:300,height:60,rx:30,fill:mix(C.card,C.acc,0.2),stroke:C.acc,'stroke-width':2.5,filter:'url(#shadowS)'},P.chip);
+  const lk=el('g',{transform:'translate(-112,0) rotate(-45)',fill:'none',stroke:C.text,'stroke-width':3.5},P.chip);
+  el('rect',{x:-17,y:-7,width:20,height:14,rx:7},lk);
+  el('rect',{x:-3,y:-7,width:20,height:14,rx:7},lk);
+  txt(P.chip,'Payment link',{x:-88,y:10,'font-size':28,'font-weight':700,fill:C.text});
+  // test tag (left) -> Real tag
+  P.tag=el('g',{opacity:0});
+  P.tagTest=el('g',{},P.tag);
+  el('rect',{x:-100,y:-26,width:200,height:52,rx:26,fill:C.bg,stroke:C.sec,'stroke-width':2.5,'stroke-dasharray':'6 6'},P.tagTest);
+  txt(P.tagTest,'real test?',{x:0,y:10,'text-anchor':'middle','font-size':28,'font-weight':500,fill:C.text,class:'mono'});
+  P.tagReal=el('g',{opacity:0},P.tag);
+  el('rect',{x:-100,y:-26,width:200,height:52,rx:26,fill:C.acc},P.tagReal);
+  el('path',{d:'M-60 1 L-52 9 L-38 -8',fill:'none',stroke:'#fff','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'},P.tagReal);
+  txt(P.tagReal,'Real',{x:20,y:11,'text-anchor':'middle','font-size':32,'font-weight':800,fill:'#fff'});
+  // revenue counter (right)
+  P.rev=el('g',{opacity:0});
+  el('rect',{x:-140,y:-26,width:280,height:52,rx:26,fill:C.card,stroke:C.green,'stroke-width':2.5},P.rev);
+  txt(P.rev,'Revenue',{x:-118,y:10,'font-size':28,'font-weight':600,fill:C.sec});
+  P.revN=txt(P.rev,'£9',{x:118,y:11,'text-anchor':'end','font-size':32,'font-weight':800,fill:C.green,class:'tnum'});
+  P.float=[0,1].map(()=>txt(svg,'+£9',{x:0,y:0,'text-anchor':'middle','font-size':30,'font-weight':800,fill:C.green,opacity:0}));
+  // checkout panel
+  P.panel=el('g',{opacity:0});
+  card(P.panel,-220,-180,440,360);
+  const pl=el('g',{transform:'translate(-180,-132)'},P.panel);
+  el('rect',{x:-9,y:-3,width:18,height:14,rx:3,fill:C.sec},pl);
+  el('path',{d:'M-6 -3 V-8 A6 6 0 0 1 6 -8 V-3',fill:'none',stroke:C.sec,'stroke-width':2.8},pl);
+  txt(P.panel,'Checkout',{x:-158,y:-120,'font-size':28,'font-weight':600,fill:C.sec});
+  el('line',{x1:-220,y1:-96,x2:220,y2:-96,stroke:C.border,'stroke-width':1.5},P.panel);
+  txt(P.panel,'My App · Pro',{x:-190,y:-48,'font-size':32,'font-weight':700,fill:C.text});
+  txt(P.panel,'£9.00',{x:-190,y:34,'font-size':68,'font-weight':800,fill:C.text,class:'tnum'});
+  P.btn=el('g',{},P.panel);
+  P.btnR=el('rect',{x:-190,y:-35,width:380,height:70,rx:14,fill:C.acc},P.btn);
+  P.btnT=txt(P.btn,'Pay £9',{x:0,y:12,'text-anchor':'middle','font-size':34,'font-weight':800,fill:'#fff'});
+  P.spin=el('circle',{cx:0,cy:0,r:15,fill:'none',stroke:'#fff','stroke-width':4.5,'stroke-linecap':'round','stroke-dasharray':'62 40',opacity:0},P.btn);
+  P.paid=el('g',{opacity:0},P.btn);
+  el('path',{d:'M-74 1 L-64 11 L-46 -9',fill:'none',stroke:'#0E0E10','stroke-width':5.5,'stroke-linecap':'round','stroke-linejoin':'round'},P.paid);
+  txt(P.paid,'Paid',{x:12,y:12,'text-anchor':'middle','font-size':34,'font-weight':800,fill:'#0E0E10'});
+  P.ripple=el('circle',{r:10,fill:'none',stroke:'#fff','stroke-width':3,opacity:0});
+  // cursor
+  P.cursor=el('g',{opacity:0});
+  el('path',{d:'M0 0 L0 38 L10 29 L17 45 L24 42 L17 27 L30 27 Z',fill:'#fff',stroke:'#0E0E10','stroke-width':2.5,'stroke-linejoin':'round',filter:'url(#shadowS)'},P.cursor);
+  // notification + burst
+  P.burst=el('g',{opacity:0});
+  P.flash=el('circle',{cx:0,cy:0,r:80,fill:'url(#glow)'},P.burst);
+  P.rays=[];
+  for(let i=0;i<14;i++){P.rays.push(el('line',{stroke:i%2?C.amber:C.acc,'stroke-width':6,'stroke-linecap':'round'},P.burst));}
+  P.note=el('g',{opacity:0});
+  P.noteGlow=el('rect',{x:-310,y:-70,width:620,height:140,rx:30,fill:C.acc,filter:'url(#soft)',opacity:0},P.note);
+  card(P.note,-300,-62,600,124,{stroke:mix(C.border,C.green,0.5)});
+  el('circle',{cx:-240,cy:0,r:32,fill:C.green},P.note);
+  el('path',{d:'M-253 1 L-244 10 L-227 -9',fill:'none',stroke:'#0E0E10','stroke-width':5.5,'stroke-linecap':'round','stroke-linejoin':'round'},P.note);
+  txt(P.note,'Payment received',{x:-190,y:-8,'font-size':34,'font-weight':800,fill:C.text});
+  txt(P.note,'Pro plan · just now',{x:-190,y:34,'font-size':28,'font-weight':500,fill:C.sec});
+  txt(P.note,'£9.00',{x:272,y:12,'text-anchor':'end','font-size':40,'font-weight':800,fill:C.green,class:'tnum'});
+  return P;
+}
+
+function payRender(L,P,r1){
+  return function(t){
+    t=Math.min(t,TP.end);
+    // continue the loop scene's final state (keeps bob/arc flow alive), fade its extras out
+    r1(TL.end+t,true);
+    const f=(s)=>1-E(t,s,0.27);
+    L.fBub.setAttribute('opacity',f(TP.fade));
+    L.fUser.setAttribute('opacity',f(TP.fade+0.08));
+    L.fArcs.setAttribute('opacity',f(TP.fade+0.04)*(+L.fArcs.getAttribute('opacity')||0));
+    L.fMeter.setAttribute('opacity',f(TP.fade+0.14));
+    const cx=CARD1[0], cy=CARD1[1];
+    // ---- chip attaches on "payment link" ----
+    const cp=E(t,TP.chip[0],TP.chip[1]);
+    const land=pulse(t,TP.chip[0]+TP.chip[1]-0.03,0.5);
+    const breathe=E(t,1.4,0.5)*(0.5+0.5*Math.sin((t-1.4)*3.0));
+    P.chip.setAttribute('transform',`translate(${cx},${cy+216+lerp(50,0,cp)}) scale(${lerp(0.9,1,cp)*(1+0.05*land+0.025*breathe*(1-E(t,TP.frame[0],0.3)))})`);
+    P.chip.setAttribute('opacity',cp);
+    P.chipRing.setAttribute('opacity',clamp(land*1.2+0.8*breathe*(1-E(t,TP.frame[0],0.3))));
+    // card reacts to the attach
+    L.card.ring.setAttribute('opacity',clamp(0.6*land));
+    // ---- dashed test frame on "real test" ----
+    const fp=E(t,TP.frame[0],TP.frame[1]);
+    const real=E(t,TP.real[0],TP.real[1]);
+    P.frameL.setAttribute('opacity',fp>0?1:0);
+    P.frame.setAttribute('stroke',mix(C.sec,C.acc,real));
+    P.frame.setAttribute('stroke-width',3+1.5*real);
+    const dash=lerp(14,P.per,real), gap=lerp(12,0,real);
+    P.frame.setAttribute('stroke-dasharray',`${dash} ${gap}`);
+    // draw-on: reveal via opacity + slight scale, then march
+    P.frame.setAttribute('stroke-dashoffset',-(t-TP.frame[0])*40*(1-real));
+    P.frame.setAttribute('opacity',fp);
+    P.frameL.setAttribute('transform',`translate(${960*0},0)`);
+    const fs=lerp(1.04,1,fp);
+    P.frame.setAttribute('transform',`translate(700,520) scale(${fs}) translate(-700,-520)`);
+    const rpl=pulse(t,TP.real[0]+TP.real[1]-0.05,0.6);
+    P.frameGlow.setAttribute('opacity',real*(0.45+0.35*rpl+0.12*Math.sin((t-8.6)*3)));
+    // tag
+    const tg=E(t,TP.frame[0]+0.1,0.3);
+    P.tag.setAttribute('transform',`translate(${FR.x0+128},${FR.y0}) scale(${lerp(0.9,1,tg)*(1+0.12*rpl)})`);
+    P.tag.setAttribute('opacity',tg);
+    P.tagTest.setAttribute('opacity',1-real);
+    P.tagReal.setAttribute('opacity',real);
+    // ---- checkout panel opens from the link ----
+    const pp=E(t,TP.panel[0],TP.panel[1]);
+    P.panel.setAttribute('transform',`translate(${PANEL[0]+lerp(30,0,pp)},${PANEL[1]}) scale(${lerp(0.92,1,pp)})`);
+    P.panel.setAttribute('opacity',pp);
+    const cn=E(t,TP.panel[0]-0.15,0.35);
+    P.conn.setAttribute('opacity',cn*0.9);
+    P.conn.setAttribute('stroke-dashoffset',-t*40);
+    // ---- cursor + click on "someone pays" ----
+    const mp=easeIO(prog(t,TP.cur[0],TP.cur[1]));
+    const away=easeIO(prog(t,6.1,0.9));
+    const bx=PANEL[0]+40, by=PANEL[1]+110;
+    const kx=lerp(lerp(1760,bx,mp),bx+170,away), ky=lerp(lerp(1000,by,mp),by+150,away);
+    const press=pulse(t,TP.click,0.25);
+    P.cursor.setAttribute('transform',`translate(${kx},${ky}) scale(${1-0.12*press})`);
+    P.cursor.setAttribute('opacity',E(t,TP.cur[0],0.2)*(1-E(t,6.7,0.3)));
+    const rp=prog(t,TP.click,0.5);
+    set(P.ripple,{cx:bx,cy:by,r:10+60*ease(rp),opacity:(rp>0&&rp<1)?0.8*(1-rp):0});
+    // button states
+    P.btn.setAttribute('transform',`translate(0,110) scale(${1-0.05*press})`);
+    const proc=t>=TP.proc && t<TP.paid;
+    const paid=E(t,TP.paid,0.25);
+    P.btnT.textContent=proc?'':'Pay £9';
+    P.btnT.setAttribute('opacity',t<TP.paid?1:0);
+    P.spin.setAttribute('opacity',proc?1:0);
+    P.spin.setAttribute('transform',`rotate(${(t*420)%360})`);
+    P.btnR.setAttribute('fill',mix(C.acc,C.green,paid));
+    P.paid.setAttribute('opacity',paid);
+    P.paid.setAttribute('transform',`scale(${lerp(0.85,1,paid)})`);
+    // ---- Boom: notification + orange burst ----
+    const np=E(t,TP.boom-0.27,0.27);
+    const nb=pulse(t,TP.boom-0.03,0.6);
+    P.note.setAttribute('transform',`translate(${NOTE[0]},${NOTE[1]+lerp(-30,0,np)}) scale(${lerp(0.9,1,np)*(1+0.04*nb)})`);
+    P.note.setAttribute('opacity',np);
+    P.noteGlow.setAttribute('opacity',0.6*nb+0.12*E(t,7.4,0.4)*(0.6+0.4*Math.sin((t-7.4)*2.6)));
+    const bp=prog(t,TP.boom-0.05,0.6);
+    P.burst.setAttribute('opacity',bp>0&&bp<1?1:0);
+    P.burst.setAttribute('transform',`translate(${NOTE[0]},${NOTE[1]})`);
+    P.flash.setAttribute('r',120+260*ease(bp));
+    P.flash.setAttribute('opacity',1.3*(1-bp));
+    P.rays.forEach((r,i)=>{
+      const a=i/14*Math.PI*2+0.2;
+      const sx=330, sy=95; // ellipse around the notification
+      const r0=lerp(1.0,1.35,ease(bp)), r1_=lerp(1.12,1.6,ease(bp));
+      set(r,{x1:Math.cos(a)*sx*r0,y1:Math.sin(a)*sy*r0,x2:Math.cos(a)*sx*r1_,y2:Math.sin(a)*sy*r1_,opacity:1-bp,'stroke-width':6*(1-0.5*bp)});
+    });
+    // ---- something real: revenue counter ----
+    const rv=E(t,TP.rev[0]-0.25,0.25);
+    let n=0,lastB=-9; TP.rev.forEach(b=>{if(t>=b){n++;lastB=b;}});
+    P.revN.textContent='£'+(9*Math.max(1,n));
+    const rb=pulse(t,lastB,0.3);
+    P.rev.setAttribute('transform',`translate(${FR.x1-160},${FR.y0}) scale(${lerp(0.9,1,rv)*(1+0.06*rb)})`);
+    P.rev.setAttribute('opacity',rv);
+    P.float.forEach((fl,i)=>{
+      const b=TP.rev[i+1]; const a=(t-b)/0.25;
+      if(a<0||a>1){fl.setAttribute('opacity',0);return;}
+      set(fl,{x:FR.x1-30,y:FR.y0-34-40*ease(a),opacity:Math.sin(Math.PI*a)});
+    });
+  };
+}
+
+// ======================================================================
+let S;
+const L=buildLoop();
+const r1=loopRender(L);
+if(SCENE==='pay'){
+  const P=buildPay(L);
+  S={render:payRender(L,P,r1),dur:TP.end+1.0};
+}else{
+  S={render:(t)=>r1(t,false),dur:TL.end+1.0};
+}
+window.render=S.render;
+window.DURATION=S.dur;
+window.ready=(async()=>{
+  await Promise.all(['400','500','600','700','800'].map(w=>document.fonts.load(`${w} 20px Inter`)).concat([document.fonts.load('400 20px JBM'),document.fonts.load('500 20px JBM')]));
+  await document.fonts.ready;
+  S.render(0);
+  return true;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "p34_concepts",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": { "playwright-core": "^1.65.0" },
+  "devDependencies": { "@fontsource/inter": "^5.0.0", "@fontsource/jetbrains-mono": "^5.0.0" }
+}

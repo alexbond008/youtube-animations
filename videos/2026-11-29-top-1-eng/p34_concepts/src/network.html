@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="lib.js"></script>
+<style>
+.node{position:absolute;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%}
+#you{position:absolute;left:456px;top:536px;width:128px;height:128px;border-radius:50%}
+#youL{left:520px;top:676px;font:800 38px/1 Inter;color:var(--tx)}
+.chip.c{transform-origin:center}
+</style></head><body><div id="stage">
+  <div class="title" id="title">A top 1% <span class="acc">network</span></div>
+  <svg class="full"><g id="edges" stroke="#33333B" stroke-width="3" fill="none"></g>
+    <g id="lit" fill="none" stroke="#D97757" stroke-width="7" stroke-linecap="round" style="filter:drop-shadow(0 0 10px rgba(217,119,87,.8))"></g>
+    <g id="pk"></g><g id="seeds"></g>
+    <circle id="tglow" cx="1560" cy="640" r="60" fill="rgba(217,119,87,.25)"/>
+    <circle id="yring" cx="520" cy="600" r="72" fill="none" stroke="#FF5A4E" stroke-width="4"/>
+  </svg>
+  <div id="nodes"></div>
+  <div id="you"></div>
+  <div class="abs" id="youL">You</div>
+  <div class="chip red c" id="prob" style="left:520px;top:438px"><svg width="30" height="30" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#FF8A80" stroke-width="2.6"/><path d="M12 6.5v7" stroke="#FF8A80" stroke-width="2.8" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.7" fill="#FF8A80"/></svg>Problem</div>
+  <div class="chip green c" id="solved" style="left:520px;top:438px"><svg width="32" height="32" viewBox="0 0 24 24"><path id="tick" d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="#7BEBB9" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Solved</div>
+  <div class="chip accent c" id="perfect" style="left:1560px;top:700px">Perfect person</div>
+</div>
+<script>
+const { P, pop, fade, draw, lerp, cl, $, avatar, mix } = L;
+const T = { you: 1.60, network: 3.24, behind: 4.22, problem: 5.72, contact: 6.30, perfect: 8.22, solve: 10.45 };
+const N = [[520, 600], [250, 360], [260, 820], [700, 300], [820, 520], [760, 840], [1000, 380], [1060, 680], [1240, 260], [1280, 520],
+  [1220, 880], [1500, 380], [1560, 640], [1480, 880], [1720, 260], [1760, 480], [1760, 800]];
+const E = [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 3], [2, 5], [3, 6], [4, 6], [4, 7], [5, 7], [6, 8], [6, 9], [7, 9], [7, 10], [8, 11], [9, 11],
+  [9, 12], [10, 13], [11, 14], [11, 15], [12, 15], [12, 13], [12, 16], [13, 16], [14, 15], [8, 14], [5, 10], [4, 9]];
+const PATH = [0, 4, 9, 12], HOPS = [[6.30, 6.95], [6.95, 7.55], [7.55, 8.15]];
+const TONES = ['#8FA3B8', '#B8A38F', '#9CB89A', '#B89AB0', '#A1A1AA'];
+const dist = i => Math.hypot(N[i][0] - N[0][0], N[i][1] - N[0][1]);
+const maxD = Math.max(...N.map((_, i) => dist(i)));
+const tNode = i => T.network - 0.05 + 0.85 * dist(i) / maxD; // bloom outward from "You"
+let nh = '', eh = '', sh = '';
+for (let i = 1; i < N.length; i++) {
+  nh += `<div class="node" id="n${i}" style="left:${N[i][0]}px;top:${N[i][1]}px">${avatar(72, TONES[i % 5], '#1A1A1F', '#34343C', 2)}</div>`;
+  sh += `<circle id="sd${i}" cx="${N[i][0]}" cy="${N[i][1]}" r="6" fill="#7A7A84"/>`;
+}
+E.forEach(([a, b], k) => eh += `<line id="e${k}" x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}"/>`);
+let lh = ''; for (let h = 0; h < 3; h++) { const a = N[PATH[h]], b = N[PATH[h + 1]]; lh += `<line id="l${h}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`; }
+$('nodes').innerHTML = nh; $('edges').innerHTML = eh; $('lit').innerHTML = lh; $('seeds').innerHTML = sh;
+$('you').innerHTML = avatar(128, '#C9C9CF', '#1E1E24', '#D97757', 3.2);
+let pk = ''; for (let i = 0; i < 3; i++) pk += `<circle id="pk${i}" r="9" fill="#FFD2BE"/>`; $('pk').innerHTML = pk;
+function along(u) { // point along the lit path, u in 0..1
+  const s = cl(u) * 3, h = Math.min(2, Math.floor(s)), f = s - h, a = N[PATH[h]], b = N[PATH[h + 1]];
+  return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)];
+}
+window.setT = t => {
+  // faint seed dots twinkle before the network blooms (keeps the open alive)
+  for (let i = 1; i < N.length; i++) {
+    const s = $('sd' + i), tn = tNode(i);
+    s.style.opacity = (0.5 + 0.45 * Math.sin(t * 3.1 + i * 1.3)) * (1 - P(t, tn, 0.2));
+    const p = pop('n' + i, t, tn, { s: 0.5, d: 0.3 });
+    $('n' + i).style.transform += ` translateY(${p >= 1 ? 3 * Math.sin(t * 1.6 + i) : 0}px)`;
+  }
+  pop('you', t, T.you, { s: 0.7 });
+  pop('youL', t, T.you + 0.1, { base: 'translateX(-50%)', y: 8 });
+  pop('title', t, T.network - 0.05, { y: 10 });
+  E.forEach(([a, b], k) => draw('e' + k, P(t, Math.max(tNode(a === 0 ? b : a), tNode(b)) - 0.05, 0.3)));
+  // problem
+  pop('prob', t, T.problem - 0.03, { base: 'translateX(-50%)', y: 10, s: 0.85, out: T.solve, od: 0.15 });
+  const rp = t >= T.problem ? ((t - T.problem) % 1.4) / 1.4 : -1;
+  const yr = $('yring');
+  const ap = ((t - T.you - 0.4) % 1.4 + 1.4) % 1.4 / 1.4; // soft accent idle pulse before the problem
+  if (rp >= 0 && t < T.solve) { yr.setAttribute('r', 66 + 30 * rp); yr.style.opacity = 0.8 * (1 - rp); yr.style.stroke = '#FF5A4E'; }
+  else if (t > T.you + 0.4 && t < T.problem) { yr.setAttribute('r', 66 + 26 * ap); yr.style.opacity = 0.55 * (1 - ap); yr.style.stroke = '#D97757'; }
+  else yr.style.opacity = 0;
+  // path lights hop by hop
+  HOPS.forEach(([a, b], h) => draw('l' + h, P(t, a, b - a, L.EIO)));
+  const tg = P(t, T.perfect - 0.05, 0.3);
+  const tgl = $('tglow'); tgl.style.opacity = tg; tgl.setAttribute('r', 58 + 8 * Math.sin(t * 4.5) * tg);
+  $('n12').style.filter = `drop-shadow(0 0 ${20 * tg}px rgba(217,119,87,${0.9 * tg}))`; $('n12').style.boxShadow = `0 0 0 ${3.5 * tg}px #D97757`;
+  pop('perfect', t, T.perfect - 0.03, { base: 'translateX(-50%)', y: 10, s: 0.85 });
+  // help flows back along the path after contact
+  for (let i = 0; i < 3; i++) {
+    const c = $('pk' + i), t0 = T.perfect + 0.4 + i * 0.5;
+    if (t > t0 && t < T.solve + 0.3) { const u = 1 - ((t - t0) % 1.5) / 1.5; const [x, y] = along(u); c.setAttribute('cx', x); c.setAttribute('cy', y); c.style.opacity = 0.95; }
+    else c.style.opacity = 0;
+  }
+  // problem -> solved
+  pop('solved', t, T.solve + 0.08, { base: 'translateX(-50%)', s: 0.8 });
+  draw('tick', P(t, T.solve + 0.15, 0.25));
+};
+window.setT(0);
+</script></body></html>

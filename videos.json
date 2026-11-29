@@ -555,9 +555,9 @@
  {
   "slug": "openai-math",
   "folder": "2026-11-14-openai-math",
-  "title": "Has OpenAI Solved Maths?",
-  "date": "2026-11-14",
-  "yt": "",
+  "title": "Has OpenAI Solved Math?",
+  "date": "2026-11-16",
+  "yt": "cgELs8wQLdQ",
   "blurb": "OpenAI's maths repo in numbers, a real lattice-Boltzmann Navier–Stokes flow, Fourier/FFT, Lean as a compiler for maths, paper-vs-Lean mismatch, rendered LaTeX and far-fetched theory slides.",
   "held": [],
   "animations": [
@@ -662,6 +662,53 @@
   ]
  },
  {
+  "slug": "no-xp-job",
+  "folder": "2026-11-23-no-xp-job",
+  "title": "How to Get an Engineering Job With No Experience",
+  "date": "2026-11-23",
+  "yt": "Str0YVHmEPE",
+  "blurb": "Applications sent into the void, AI-vs-AI hiring, picking your engineering lane, and going deep on one project (robot arm, embedded pipeline).",
+  "held": [
+   "hook_cards"
+  ],
+  "animations": [
+   {
+    "name": "apps_ai",
+    "title": "apps_ai: applications void, AI-to-AI hiring, face to face",
+    "preview": "apps_ai.gif",
+    "renders": [
+     "ai_vs_ai_1080p.mp4",
+     "apps_void_1080p.mp4",
+     "apps_void_short_1080p.mp4",
+     "face_to_face_1080p.mp4"
+    ],
+    "render_bytes": 797232
+   },
+   {
+    "name": "p1_lane",
+    "title": "Point 1 \"Decide what type of engineer you want to be\"",
+    "preview": "p1_lane.gif",
+    "renders": [
+     "align_1080p.mp4",
+     "skill_inflation_1080p.mp4",
+     "spray_cv_1080p.mp4"
+    ],
+    "render_bytes": 1126812
+   },
+   {
+    "name": "p2_project",
+    "title": "p2_project: \"Build one fantastic project\"",
+    "preview": "p2_project.gif",
+    "renders": [
+     "embedded_1080p.mp4",
+     "one_project_1080p.mp4",
+     "robot_questions_1080p.mp4"
+    ],
+    "render_bytes": 1553851
+   }
+  ]
+ },
+ {
   "slug": "ai-cad",
   "folder": "2026-11-27-ai-cad",
   "title": "Here's What AI Can Build in CAD Now",
@@ -731,5 +778,61 @@
    }
   ],
   "held_note": "The football-boot animations from this video aren't published here: they use a third-party 3D model and personal photos."
+ },
+ {
+  "slug": "top-1-eng",
+  "folder": "2026-11-29-top-1-eng",
+  "title": "How to Become a Top 1% Engineer in the AI Era",
+  "date": "2026-11-29",
+  "yt": "",
+  "blurb": "Judgment vs yes-spam, the LeetCode grind vs building something real, a lab-booking app to its first payment, AI as an amplifier, and why the top 1% have a network.",
+  "held": [
+   "felix_site",
+   "proof_cards"
+  ],
+  "animations": [
+   {
+    "name": "p1_judgment",
+    "title": "AI output gets judged and rejected, and yes-spamming drains thinking and learning",
+    "preview": "p1_judgment.gif",
+    "renders": [
+     "reject_feedback_1080p.mp4",
+     "yes_spam_1080p.mp4"
+    ],
+    "render_bytes": 1350877
+   },
+   {
+    "name": "p2_feedback",
+    "title": "v1 app card → user feedback loop → v4, then payment link → \"Payment received\" → Real",
+    "preview": "p2_feedback.gif",
+    "renders": [
+     "feedback_loop_1080p.mp4",
+     "payment_real_1080p.mp4"
+    ],
+    "render_bytes": 1538829
+   },
+   {
+    "name": "p2_leetcode",
+    "title": "point 2 concept b-roll: grinding a coding-puzzle site vs. finding a real problem and building the thing",
+    "preview": "p2_leetcode.gif",
+    "renders": [
+     "problem_build_1080p.mp4",
+     "puzzle_grind_1080p.mp4"
+    ],
+    "render_bytes": 8694797
+   },
+   {
+    "name": "p34_concepts",
+    "title": "four AI-layer concept animations (amplifier, brief vs lazy prompt, scale needs people, top 1% network)",
+    "preview": "p34_concepts.gif",
+    "renders": [
+     "amplifier_1080p.mp4",
+     "brief_vs_lazy_1080p.mp4",
+     "network_1080p.mp4",
+     "scale_people_1080p.mp4"
+    ],
+    "render_bytes": 3187411
+   }
+  ]
  }
 ]

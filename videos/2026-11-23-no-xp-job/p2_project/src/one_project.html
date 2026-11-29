@@ -1,0 +1,170 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="common.js"></script>
+<script>
+// Clip C: "you do one incredible project. Just one. Not 10, not five, not three. One."
+window.DURATION = 14.65;
+const T = {head: 0.4, cards0: 0.9, just: 4.4, n10: 6.1, n5: 6.9, n3: 8.0, n1: 8.75, out: 9.6,
+  split: 9.7, left0: 9.95, right0: 11.95, right1: 13.55, depth: 13.65};
+
+const headL = el('g'), cardsL = el('g'), countL = el('g'), splitL = el('g');
+
+const head = rich(headL, [['One', C.acc], [' incredible project', C.text]], {x: 960, y: 170, 'text-anchor': 'middle', 'font-size': 76, 'font-weight': 800, 'letter-spacing': '-1'});
+
+// ---------- the ten half-finished projects ----------
+const PROJ = [['todo-app/', .32], ['weather-bot/', .18], ['portfolio/', .40], ['chess-ai/', .12], ['drone-sim/', .25],
+  ['budget-app/', .35], ['chat-clone/', .15], ['line-robot/', .28], ['blog/', .22], ['game-jam/', .10]];
+// keepers: index order of who survives longest (last survivor becomes THE project)
+const ORDER5 = [0, 2, 4, 7, 1], ORDER3 = [2, 7, 4];
+const CWd = 230, CHt = 186, GAP = 22, AREA = {x0: 110, x1: 1350, yMid: 570};
+const cards = PROJ.map(([name, p], i) => {
+  const g = el('g', {}, cardsL);
+  const box = el('rect', {x: -CWd / 2, y: -CHt / 2, width: CWd, height: CHt, rx: 16, fill: C.card, stroke: C.border, filter: 'url(#shadow)'}, g);
+  el('path', {d: 'M-91,-62a4,4 0 0 1 4,-4h13l6,6h22a4,4 0 0 1 4,4v21a4,4 0 0 1 -4,4h-41a4,4 0 0 1 -4,-4z', fill: '#5A5A64'}, g);
+  txt(g, `${Math.round(p * 100)}%`, {x: 91, y: -40, 'text-anchor': 'end', 'font-family': 'JBM', 'font-size': 24, 'font-weight': 500, fill: C.sec});
+  txt(g, name, {x: -91, y: 8, 'font-family': 'JBM', 'font-size': 25, 'font-weight': 500, fill: C.text});
+  el('rect', {x: -91, y: 42, width: 182, height: 12, rx: 6, fill: '#26262D'}, g);
+  const bar = el('rect', {x: -91, y: 42, width: 0, height: 12, rx: 6, fill: '#8A8A95'}, g);
+  return {g, bar, p};
+});
+function gridPos(i) { const col = i % 5, row = Math.floor(i / 5); const w = 5 * CWd + 4 * GAP; const x = (AREA.x0 + AREA.x1) / 2 - w / 2 + CWd / 2 + col * (CWd + GAP); return [x, AREA.yMid - (CHt + GAP) / 2 + row * (CHt + GAP)]; }
+function rowPos(k, n, gap = GAP) { const w = n * CWd + (n - 1) * gap; return [(AREA.x0 + AREA.x1) / 2 - w / 2 + CWd / 2 + k * (CWd + gap), AREA.yMid]; }
+
+// ---------- THE one project ----------
+const BIG = {w: 600, h: 400};
+const oneL = el('g', {}, cardsL);
+const oneGlow = el('ellipse', {cx: 0, cy: 0, rx: 470, ry: 330, fill: 'url(#glowO)', opacity: 0}, oneL);
+const oneG = el('g', {}, oneL);
+el('rect', {x: -BIG.w / 2, y: -BIG.h / 2, width: BIG.w, height: BIG.h, rx: 16, fill: C.card, stroke: C.acc, 'stroke-width': 3, filter: 'url(#shadow)'}, oneG);
+el('path', {d: 'M-250,-142a6,6 0 0 1 6,-6h18l8,8h30a6,6 0 0 1 6,6v28a6,6 0 0 1 -6,6h-56a6,6 0 0 1 -6,-6z', fill: C.acc}, oneG);
+txt(oneG, 'robot-arm/', {x: -170, y: -110, 'font-family': 'JBM', 'font-size': 36, 'font-weight': 500, fill: C.text});
+const CHECKS = ['CAD + build', 'computer vision', 'servo control', 'fixed it 3x'];
+const checkEls = CHECKS.map((s, i) => { const g = el('g', {}, oneG); el('circle', {cx: -236, cy: -48 + i * 50, r: 13, fill: C.green}, g); el('path', {d: `M${-243},${-48 + i * 50}l5,5l9,-10`, fill: 'none', stroke: '#0E0E10', 'stroke-width': 3.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g); txt(g, s, {x: -210, y: -39 + i * 50, 'font-size': 28, 'font-weight': 600, fill: C.text}); return g; });
+el('rect', {x: -250, y: 156, width: 500, height: 14, rx: 7, fill: '#26262D'}, oneG);
+const oneBar = el('rect', {x: -250, y: 156, width: 0, height: 14, rx: 7, fill: C.acc}, oneG);
+const onePct = txt(oneG, '', {x: 250, y: 142, 'text-anchor': 'end', 'font-family': 'JBM', 'font-size': 24, 'font-weight': 500, fill: C.acc});
+
+// ---------- count ----------
+const CX = 1590;
+const countN = txt(countL, '10', {x: CX, y: 640, 'text-anchor': 'middle', 'font-size': 260, 'font-weight': 800, 'letter-spacing': '-6', fill: C.text});
+const countLab = txt(countL, 'projects', {x: CX, y: 716, 'text-anchor': 'middle', 'font-size': 46, 'font-weight': 700, fill: C.sec});
+const strike = el('line', {stroke: C.red, 'stroke-width': 10, 'stroke-linecap': 'round', opacity: 0}, countL);
+
+// ---------- split: depth comparison ----------
+const SURF = 330, BOTTOM = 950;
+const LX = 560, RX = 1300;
+const lHead = rich(splitL, [['10', C.text], [' projects', C.sec]], {x: LX, y: 230, 'text-anchor': 'middle', 'font-size': 60, 'font-weight': 800});
+const rHead = rich(splitL, [['1', C.acc], [' project', C.text]], {x: RX, y: 230, 'text-anchor': 'middle', 'font-size': 60, 'font-weight': 800});
+const surf = el('line', {x1: 200, y1: SURF, x2: 1720, y2: SURF, stroke: C.edge, 'stroke-width': 3, 'stroke-linecap': 'round'}, splitL);
+defs.insertAdjacentHTML('beforeend', `
+<linearGradient id="deepG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8A07F"/><stop offset=".35" stop-color="${C.acc}"/><stop offset="1" stop-color="#9C4A2E"/></linearGradient>
+<linearGradient id="shallowG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A8A95"/><stop offset="1" stop-color="#4A4A54"/></linearGradient>
+<pattern id="flow" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M-10,10 L10,-10 M0,40 L40,0 M30,50 L50,30" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="10"/></pattern>
+<clipPath id="deepClip"><rect id="deepClipR" rx="12"/></clipPath>`);
+const BW = 40, BG = 18;
+const lBars = PROJ.map(([, p], i) => {
+  const x = LX - (10 * BW + 9 * BG) / 2 + i * (BW + BG);
+  const r = el('rect', {x, y: SURF, width: BW, height: 0, rx: 8, fill: 'url(#shallowG)'}, splitL);
+  return {r, d: p * (BOTTOM - SURF) * .95, x};
+});
+const maxShallow = Math.max(...lBars.map(b => b.d));
+const shallowLine = el('line', {x1: LX - 320, x2: RX + 150, y1: SURF + maxShallow, y2: SURF + maxShallow, stroke: C.sec, 'stroke-opacity': .45, 'stroke-width': 2, 'stroke-dasharray': '10 10'}, splitL);
+const RBW = 200;
+const deepGlow = el('rect', {x: RX - RBW / 2 - 30, y: SURF, width: RBW + 60, height: 0, rx: 40, fill: C.acc, opacity: .0, filter: 'url(#blur16)'}, splitL);
+const deep = el('rect', {x: RX - RBW / 2, y: SURF, width: RBW, height: 0, rx: 12, fill: 'url(#deepG)'}, splitL);
+const deepFlow = el('rect', {x: RX - RBW / 2, y: SURF, width: RBW, height: 0, fill: 'url(#flow)', 'clip-path': 'url(#deepClip)'}, splitL);
+const deepClipR = document.getElementById('deepClipR');
+deepClipR.setAttribute('x', RX - RBW / 2); deepClipR.setAttribute('y', SURF); deepClipR.setAttribute('width', RBW);
+// depth arrow + label
+const AX = RX + RBW / 2 + 60;
+const depthG = el('g', {}, splitL);
+const arrowLine = el('line', {x1: AX, y1: SURF + 10, x2: AX, y2: SURF + 10, stroke: C.acc, 'stroke-width': 4, 'stroke-linecap': 'round'}, depthG);
+const arrowHead = el('path', {d: 'M-14,-18L0,0L14,-18', fill: 'none', stroke: C.acc, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, depthG);
+const depthLab = txt(depthG, 'Depth', {x: AX + 30, y: 0, 'font-size': 64, 'font-weight': 800, fill: C.acc, 'letter-spacing': '-1'});
+
+function render(t) {
+  // heading
+  const hu = env(t, T.head, T.out);
+  const justPulse = 1 + .06 * Math.sin(clamp((t - T.just) / .5) * Math.PI);
+  headL.setAttribute('opacity', hu);
+  headL.setAttribute('transform', `translate(960 150) scale(${lerp(.92, 1, hu) * justPulse}) translate(-960 -150)`);
+
+  // which cards are alive, and where they sit
+  const k5 = IO(t, T.n5, .35), k3 = IO(t, T.n3, .3), k1 = E(t, T.n1, .3);
+  cards.forEach((c, i) => {
+    const appear = E(t, T.cards0 + i * .12, IN);
+    let pos = gridPos(i);
+    const i5 = ORDER5.indexOf(i), i3 = ORDER3.indexOf(i);
+    let alive = 1;
+    if (i5 < 0) alive *= 1 - E(t, T.n5 - .05 + (i % 5) * .02, OUT);
+    else pos = [lerp(pos[0], rowPos(i5, 5)[0], k5), lerp(pos[1], rowPos(i5, 5)[1], k5)];
+    if (i5 >= 0 && i3 < 0) alive *= 1 - E(t, T.n3 - .05, OUT);
+    if (i3 >= 0) pos = [lerp(pos[0], rowPos(i3, 3, 60)[0], k3), lerp(pos[1], rowPos(i3, 3, 60)[1], k3)];
+    if (i3 >= 0) alive *= 1 - E(t, T.n1 - .02, OUT);
+    const u = appear * alive;
+    const s = lerp(.92, 1, u);
+    c.g.setAttribute('opacity', u);
+    c.g.setAttribute('transform', `translate(${pos[0]} ${pos[1]}) scale(${s})`);
+    c.bar.setAttribute('width', 182 * c.p * E(t, T.cards0 + i * .12 + .2, .6));
+  });
+
+  // THE one project
+  const ou = E(t, T.n1, 12 * FR) * (1 - E(t, T.out, OUT));
+  oneL.setAttribute('opacity', ou);
+  oneL.setAttribute('transform', `translate(${(AREA.x0 + AREA.x1) / 2} ${AREA.yMid}) scale(${lerp(.8, 1, E(t, T.n1, 12 * FR))})`);
+  oneGlow.setAttribute('opacity', (.55 + .2 * Math.sin(t * 4)) * ou);
+  checkEls.forEach((g, i) => g.setAttribute('opacity', E(t, T.n1 + .2 + i * .08, IN)));
+  const fill = E(t, T.n1 + .15, .6);
+  oneBar.setAttribute('width', 500 * fill); onePct.textContent = `${Math.round(100 * fill)}%`;
+
+  // count
+  const cu = env(t, T.n10, T.out);
+  let n = 10; if (t >= T.n5) n = 5; if (t >= T.n3) n = 3; if (t >= T.n1) n = 1;
+  const last = t >= T.n1 ? T.n1 : t >= T.n3 ? T.n3 : t >= T.n5 ? T.n5 : T.n10;
+  const pop = E(t, last, IN);
+  countN.textContent = String(n);
+  countN.setAttribute('fill', n === 1 ? C.acc : C.text);
+  countLab.textContent = n === 1 ? 'project' : 'projects';
+  countL.setAttribute('opacity', cu);
+  countN.setAttribute('transform', `translate(${CX} 560) scale(${lerp(.86, 1, pop)}) translate(${-CX} -560)`);
+  countN.setAttribute('opacity', lerp(.2, 1, pop));
+
+  // split
+  const su = E(t, T.split, IN);
+  splitL.setAttribute('opacity', su);
+  lHead.setAttribute('opacity', E(t, T.split, IN)); rHead.setAttribute('opacity', E(t, T.right0 - .3, IN));
+  surf.setAttribute('x2', lerp(200, 1720, E(t, T.split, .5)));
+  lBars.forEach((b, i) => {
+    const g = E(t, T.left0 + i * .14, .55);
+    const wob = 1 + .03 * Math.sin(t * 2.4 + i);
+    b.r.setAttribute('height', b.d * g * (t > T.left0 + 2 ? wob : 1));
+  });
+  shallowLine.setAttribute('opacity', E(t, T.left0 + 1.6, .4));
+  const dg = IO(t, T.right0, T.right1 - T.right0);
+  const dh = (BOTTOM - SURF) * dg;
+  deep.setAttribute('height', dh); deepFlow.setAttribute('height', dh); deepClipR.setAttribute('height', dh);
+  deepFlow.setAttribute('y', SURF - 40 + ((t * 30) % 40)); deepFlow.setAttribute('height', dh + 40);
+  deepGlow.setAttribute('height', dh); deepGlow.setAttribute('opacity', (.25 + .1 * Math.sin(t * 3)) * dg);
+  // arrow follows the bar down; label lands at T.depth
+  const ay = SURF + 10 + (dh - 10) * 1;
+  arrowLine.setAttribute('y2', Math.max(SURF + 10, ay - 4));
+  arrowHead.setAttribute('transform', `translate(${AX} ${Math.max(SURF + 10, ay)})`);
+  depthG.setAttribute('opacity', E(t, T.right0, .3));
+  const lu = E(t, T.depth - .25, IN);
+  const bob = t > T.depth + .5 ? 6 * Math.sin((t - T.depth) * 2.5) : 0;
+  depthLab.setAttribute('y', (SURF + BOTTOM) / 2 + 22 + bob);
+  depthLab.setAttribute('opacity', lu);
+  depthLab.setAttribute('transform', popT(AX + 110, (SURF + BOTTOM) / 2, lu));
+}
+
+window.render = render;
+window.ready = fontsReady.then(() => render(0));
+</script>
+</body>
+</html>

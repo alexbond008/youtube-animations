@@ -1,0 +1,330 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="common.js"></script>
+<script>
+// Clip A: "what did you actually do to build that robot?"
+window.DURATION = 19.0;
+const T = {build0: 0.05, build1: 2.2, cad: 4.0, solid: 6.0, cv: 6.3, cvOut: 9.3, servo: 9.6, reach0: 10.0, reach1: 11.4,
+  back0: 12.2, back1: 13.4, servoOut: 14.2, broke: 14.5, wrench: 15.2, fixed: 16.5};
+
+const SH = {x: 760, y: 770};        // shoulder pivot
+const L1 = 280, L2 = 240, LG = 96;  // link lengths (gripper tip distance)
+const TABLE = 880;
+const CUBE = {x: 1190, y: 845, s: 70};
+const REST = [20, 60, 75], REACH = [46, 70, 60];
+
+// ---------- layers ----------
+// the whole robot scene is drawn at 1x and scaled up about SC.o (static: it never moves)
+const SC = {k: 1.3, o: [880, 900]};
+const world = el('g', {transform: `translate(${SC.o[0]} ${SC.o[1]}) scale(${SC.k}) translate(${-SC.o[0]} ${-SC.o[1]})`});
+const toScreen = p => [SC.o[0] + (p[0] - SC.o[0]) * SC.k, SC.o[1] + (p[1] - SC.o[1]) * SC.k];
+const bgL = el('g', {}, world), armL = el('g', {}, world), overL = el('g', {}, world), calL = el('g');
+const tagL = el('g');
+
+// soft floor glow + table line
+el('ellipse', {cx: 900, cy: TABLE + 6, rx: 620, ry: 40, fill: 'url(#glowB)', opacity: .25}, bgL);
+const tableLine = el('line', {x1: 300, y1: TABLE, x2: 1560, y2: TABLE, stroke: C.edge, 'stroke-width': 2, 'stroke-linecap': 'round'}, bgL);
+// file tag
+const tag = el('g', {}, tagL);
+el('rect', {x: 96, y: 84, width: 330, height: 48, rx: 12, fill: C.card, stroke: C.border}, tag);
+el('circle', {cx: 124, cy: 108, r: 6, fill: C.blue}, tag);
+const tagTxt = txt(tag, 'robot_arm_v3.step', {x: 142, y: 116, 'font-family': 'JBM', 'font-size': 22, fill: C.sec});
+
+// ---------- cube ----------
+const cubeG = el('g', {}, bgL);
+el('ellipse', {cx: CUBE.x, cy: TABLE + 2, rx: 50, ry: 8, fill: '#000', opacity: .5}, cubeG);
+const cs = CUBE.s, cx0 = CUBE.x - cs/2, cy0 = TABLE - cs;
+el('path', {d: rrect(cx0, cy0, cs, cs, 8), fill: C.blue}, cubeG);
+el('path', {d: rrect(cx0, cy0, cs, 18, 8), fill: '#8CC4FF', opacity: .55}, cubeG);
+el('path', {d: rrect(cx0 + cs - 16, cy0 + 6, 10, cs - 12, 5), fill: '#2F7FD6', opacity: .6}, cubeG);
+
+// ---------- arm (solid + wireframe twins) ----------
+// parts are drawn in local frames; group transforms do the kinematics
+const WIRE = C.blue;
+const parts = [];  // {wire, solid, t0}
+function part(parent, d, solidFill, t0, extra = {}) {
+  const solid = el('path', Object.assign({d, fill: solidFill}, extra), parent);
+  const wire = el('path', {d, fill: WIRE, 'fill-opacity': .06, stroke: WIRE, 'stroke-width': 2.5, 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': 1}, parent);
+  parts.push({solid, wire, t0});
+  return {solid, wire};
+}
+const gradDefs = el('g', {}, defs);
+gradDefs.innerHTML = `
+<linearGradient id="linkG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#E4E4EA"/><stop offset="1" stop-color="#B9B9C3"/></linearGradient>
+<linearGradient id="link2G" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F2F2F6"/><stop offset=".5" stop-color="#D6D6DD"/><stop offset="1" stop-color="#A9A9B4"/></linearGradient>
+<linearGradient id="baseG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A44"/><stop offset="1" stop-color="#24242A"/></linearGradient>`;
+
+el('ellipse', {cx: SH.x, cy: TABLE + 4, rx: 190, ry: 14, fill: '#000', opacity: .5}, armL);
+part(armL, rrect(SH.x - 160, TABLE - 34, 320, 34, 10), 'url(#baseG)', 0.05, {stroke: '#4A4A54', 'stroke-width': 2});
+part(armL, `M${SH.x-70},${TABLE-34}L${SH.x-44},${SH.y+6}H${SH.x+44}L${SH.x+70},${TABLE-34}Z`, '#30303A', 0.25, {stroke: '#4A4A54', 'stroke-width': 2});
+const g1 = el('g', {}, armL);
+part(g1, rrect(-23, -L1 - 23, 46, L1 + 46, 23), 'url(#linkG)', 0.55);
+const g2 = el('g', {}, g1);
+part(g2, rrect(-18, -L2 - 18, 36, L2 + 36, 18), 'url(#link2G)', 0.9);
+const g3 = el('g', {}, g2);
+part(g3, rrect(-14, -40, 28, 40, 8), '#D4D4DB', 1.15);                 // wrist stub
+part(g3, rrect(-40, -60, 80, 22, 7), '#F5F5F7', 1.3);                  // palm
+const finL = part(g3, rrect(-40, -LG, 13, 38, 5), '#F5F5F7', 1.45);
+const finR = part(g3, rrect(27, -LG, 13, 38, 5), '#F5F5F7', 1.45);
+// camera module (appears at CV beat), lives on the palm side
+const camG = el('g', {}, g3);
+el('path', {d: rrect(40, -64, 34, 30, 7), fill: '#26262D', stroke: '#4A4A54', 'stroke-width': 2}, camG);
+el('circle', {cx: 57, cy: -64, r: 9, fill: '#101014', stroke: C.blue, 'stroke-width': 3}, camG);
+el('circle', {cx: 54, cy: -67, r: 2.5, fill: '#BFE0FF'}, camG);
+const camLed = el('circle', {cx: 68, cy: -42, r: 3, fill: C.red}, camG);
+// joints (on top of links, inside their own frames)
+function joint(parent, r, t0) {
+  const g = el('g', {}, parent);
+  const glow = el('circle', {r: r * 3.2, fill: 'url(#glowO)', opacity: 0}, g);
+  const ring = el('circle', {r: r + 9, fill: 'none', stroke: C.acc, 'stroke-width': 3, opacity: 0}, g);
+  const p = part(g, circ(0, 0, r), C.acc, t0);
+  const hub = el('circle', {r: r * .36, fill: '#0E0E10', opacity: .5}, g);
+  const cross = el('path', {d: `M${-r-10},0H${r+10}M0,${-r-10}V${r+10}`, stroke: WIRE, 'stroke-width': 1.5, opacity: 0}, g);
+  return {g, glow, ring, p, hub, cross, r};
+}
+const J1 = joint(g1, 26, 0.45), J2 = joint(g2, 21, 0.8), J3 = joint(g3, 16, 1.1);
+// centrelines (CAD)
+const cl1 = el('line', {x1: 0, y1: 30, x2: 0, y2: -L1 - 30, stroke: WIRE, 'stroke-width': 1.5, 'stroke-dasharray': '14 6 3 6', opacity: 0}, g1);
+const cl2 = el('line', {x1: 0, y1: 26, x2: 0, y2: -L2 - 26, stroke: WIRE, 'stroke-width': 1.5, 'stroke-dasharray': '14 6 3 6', opacity: 0}, g2);
+g1.insertBefore(cl1, g2); g2.insertBefore(cl2, g3);
+
+// ---------- overlays: dimensions, CV, servo readouts, fix ----------
+const dimG = el('g', {}, overL);
+function dimLine() {
+  const g = el('g', {}, dimG);
+  const ln = el('path', {fill: 'none', stroke: C.sec, 'stroke-width': 2}, g);
+  const lab = el('g', {}, g);
+  el('rect', {x: -62, y: -20, width: 124, height: 40, rx: 8, fill: C.bg, stroke: C.border}, lab);
+  const tx = txt(lab, '', {x: 0, y: 8, 'text-anchor': 'middle', 'font-family': 'JBM', 'font-size': 22, 'font-weight': 500, fill: C.text});
+  return {g, ln, lab, tx};
+}
+const D1 = dimLine(), D2 = dimLine();
+const arcG = el('g', {}, dimG);
+const arcP = el('path', {fill: 'none', stroke: C.acc, 'stroke-width': 2.5}, arcG);
+const arcT = txt(arcG, '', {'font-family': 'JBM', 'font-size': 22, 'font-weight': 500, fill: C.acc, 'text-anchor': 'middle'});
+
+const cvG = el('g', {}, overL);
+const cone = el('path', {fill: C.blue, 'fill-opacity': .07, stroke: C.blue, 'stroke-opacity': .35, 'stroke-width': 1.5, 'stroke-dasharray': '6 6'}, cvG);
+const scan = el('line', {stroke: C.blue, 'stroke-width': 2, opacity: .5}, cvG);
+const det = el('path', {fill: 'none', stroke: C.green, 'stroke-width': 4, 'stroke-linecap': 'round'}, cvG);
+const detTag = el('g', {}, cvG);
+el('rect', {x: 0, y: -34, width: 168, height: 34, rx: 6, fill: C.green}, detTag);
+txt(detTag, 'cube  0.97', {x: 12, y: -10, 'font-family': 'JBM', 'font-size': 20, 'font-weight': 500, fill: '#0E0E10'});
+
+const servoG = el('g', {}, overL);
+function readout() { const g = el('g', {}, servoG); el('rect', {x: 0, y: -19, width: 118, height: 38, rx: 8, fill: C.card, stroke: C.acc, 'stroke-opacity': .6}, g); const tx = txt(g, '', {x: 12, y: 8, 'font-family': 'JBM', 'font-size': 21, 'font-weight': 500, fill: C.text}); return {g, tx}; }
+const R = [readout(), readout(), readout()];
+
+const fixG = el('g', {}, overL);
+function badge(color, glyph) {
+  const g = el('g', {}, fixG);
+  el('circle', {r: 30, fill: color, filter: 'url(#shadowS)'}, g);
+  el('path', {d: glyph, fill: 'none', stroke: '#0E0E10', 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, g);
+  return g;
+}
+const xBadge = badge(C.red, 'M-11,-11L11,11M11,-11L-11,11');
+const okBadge = badge(C.green, 'M-13,1L-4,10L13,-9');
+const wrench = el('g', {}, fixG);
+// simple open-end wrench, pointing along +x from origin
+el('path', {d: 'M-90,-10H66V10H-90A10,10 0 0 1 -90,-10Z', fill: '#EDEDF2', stroke: '#0E0E10', 'stroke-width': 3}, wrench);
+el('path', {d: 'M66,0m-26,0a26,26 0 1,0 52,0a26,26 0 1,0 -52,0', fill: '#EDEDF2', stroke: '#0E0E10', 'stroke-width': 3}, wrench);
+el('path', {d: 'M78,-11L100,-11L100,11L78,11Z', fill: '#0E0E10'}, wrench);
+el('circle', {cx: 66, cy: 0, r: 7, fill: '#0E0E10', opacity: .5}, wrench);
+
+// ---------- callouts ----------
+function callout(parts, x, y) {
+  const g = el('g', {}, calL);
+  const lead = el('path', {fill: 'none', stroke: C.sec, 'stroke-width': 2, 'stroke-opacity': .7}, calL);
+  const dot = el('circle', {r: 7, fill: C.acc}, calL);
+  const dotRing = el('circle', {r: 14, fill: 'none', stroke: C.acc, 'stroke-width': 2}, calL);
+  calL.appendChild(g);
+  const box = el('rect', {x, y, height: 96, rx: 16, fill: C.card, stroke: C.border, filter: 'url(#shadow)'}, g);
+  const tx = rich(g, parts, {x: x + 32, y: y + 66, 'font-size': 52, 'font-weight': 800, 'letter-spacing': '-0.5'});
+  const w = tx.getComputedTextLength() + 64;
+  box.setAttribute('width', w);
+  return {g, lead, dot, dotRing, x, y, w, h: 96};
+}
+
+let C1, C2, C3, C4;
+
+// ---------- kinematics ----------
+const rad = d => d * Math.PI / 180;
+function fk(a) {
+  const th1 = a[0], th2 = a[0] + a[1], th3 = th2 + a[2];
+  const dir = th => [Math.sin(rad(th)), -Math.cos(rad(th))];
+  const d1 = dir(th1), d2 = dir(th2), d3 = dir(th3);
+  const sh = [SH.x, SH.y];
+  const el1 = [sh[0] + L1*d1[0], sh[1] + L1*d1[1]];
+  const wr = [el1[0] + L2*d2[0], el1[1] + L2*d2[1]];
+  const loc3 = (x, y) => { const c = Math.cos(rad(th3)), s = Math.sin(rad(th3)); return [wr[0] + x*c - y*s, wr[1] + x*s + y*c]; };
+  return {sh, el1, wr, th: [th1, th2, th3], loc3, d1, d2};
+}
+const blend = (A, B, u) => A.map((v, i) => lerp(v, B[i], u));
+
+function placeCallout(c, u, anchor, side) {
+  const cxm = c.x + c.w / 2, cym = c.y + c.h / 2;
+  c.g.setAttribute('opacity', u);
+  c.g.setAttribute('transform', popT(cxm, cym, u));
+  // leader starts at the nearest box edge
+  const sx = side === 'left' ? c.x + c.w : (side === 'right' ? c.x : cxm);
+  const sy = side === 'top' ? c.y + c.h : cym;
+  const [ex, ey] = toScreen(anchor);
+  const mx = side === 'top' ? sx : lerp(sx, ex, .35);
+  const d = side === 'top' ? `M${sx},${sy}V${lerp(sy, ey, .45)}L${ex},${ey}` : `M${sx},${sy}H${mx}L${ex},${ey}`;
+  c.lead.setAttribute('d', d);
+  c.lead.setAttribute('pathLength', 1); c.lead.setAttribute('stroke-dasharray', 1);
+  c.lead.setAttribute('stroke-dashoffset', 1 - u);
+  c.lead.setAttribute('opacity', u > 0 ? 1 : 0);
+  c.dot.setAttribute('cx', ex); c.dot.setAttribute('cy', ey); c.dot.setAttribute('opacity', u);
+  c.dotRing.setAttribute('cx', ex); c.dotRing.setAttribute('cy', ey); c.dotRing.setAttribute('opacity', u * .6);
+}
+
+function render(t) {
+  // ----- pose -----
+  const reach = IO(t, T.reach0, T.reach1 - T.reach0) * (1 - IO(t, T.back0, T.back1 - T.back0));
+  let a = blend(REST, REACH, reach);
+  const broken = E(t, T.broke, .25) * (1 - IO(t, T.fixed, .8));
+  const idleAmp = 1 - broken;
+  a = [a[0] + idleAmp * 4 * Math.sin(t * 0.9), a[1] + idleAmp * 5 * Math.sin(t * 1.15 + 1), a[2] + idleAmp * 6 * Math.sin(t * 1.4 + 2)];
+  // the elbow sags when it breaks, with a short damped wobble
+  const sinceBreak = Math.max(0, t - T.broke);
+  a[1] += broken * (22 + 6 * Math.exp(-sinceBreak * 5) * Math.sin(sinceBreak * 30));
+  a[2] += broken * 18;
+  const K = fk(a);
+  g1.setAttribute('transform', `translate(${SH.x} ${SH.y}) rotate(${a[0].toFixed(3)})`);
+  g2.setAttribute('transform', `translate(0 ${-L1}) rotate(${a[1].toFixed(3)})`);
+  g3.setAttribute('transform', `translate(0 ${-L2}) rotate(${a[2].toFixed(3)})`);
+  const grip = 4 + 5 * Math.sin(t * 2.2) - 6 * reach;
+  finL.solid.setAttribute('transform', `translate(${-grip} 0)`); finL.wire.setAttribute('transform', `translate(${-grip} 0)`);
+  finR.solid.setAttribute('transform', `translate(${grip} 0)`); finR.wire.setAttribute('transform', `translate(${grip} 0)`);
+
+  // ----- build (wireframe draw-on), then solid at T.solid -----
+  const solidU = E(t, T.solid, .7);
+  for (const p of parts) {
+    const u = ease(prog(t, p.t0, .75));
+    p.wire.setAttribute('stroke-dashoffset', (1 - u).toFixed(4));
+    p.wire.setAttribute('opacity', (u > 0 ? 1 : 0) * (1 - solidU * .92));
+    p.wire.setAttribute('fill-opacity', .07 * u);
+    p.solid.setAttribute('opacity', solidU);
+  }
+  for (const J of [J1, J2, J3]) { J.hub.setAttribute('opacity', .5 * solidU); J.cross.setAttribute('opacity', .8 * E(t, 1.6, .5) * (1 - solidU)); }
+  cl1.setAttribute('opacity', .7 * E(t, 1.5, .5) * (1 - solidU));
+  cl2.setAttribute('opacity', .7 * E(t, 1.7, .5) * (1 - solidU));
+  tag.setAttribute('opacity', E(t, .2, .4));
+  tagTxt.textContent = t < T.solid ? 'robot_arm_v3.step' : 'robot_arm_v3 · live';
+  tableLine.setAttribute('opacity', .4 + .6 * solidU);
+  cubeG.setAttribute('opacity', E(t, T.solid - .2, .5));
+
+  // ----- CAD dimensions (4.0 -> 6.0) -----
+  const dimU = E(t, T.cad, .6) * (1 - E(t, T.solid, OUT * 2));
+  dimG.setAttribute('opacity', dimU);
+  function setDim(D, P, Q, off, label, drawU) {
+    const dx = Q[0] - P[0], dy = Q[1] - P[1], len = Math.hypot(dx, dy); const nx = -dy / len * off, ny = dx / len * off;
+    const a0 = [P[0] + nx, P[1] + ny], b0 = [Q[0] + nx, Q[1] + ny];
+    const b = [lerp(a0[0], b0[0], drawU), lerp(a0[1], b0[1], drawU)];
+    const tk = 12, ux = nx / off * tk, uy = ny / off * tk;
+    D.ln.setAttribute('d', `M${P[0]+nx*.25},${P[1]+ny*.25}L${a0[0]+ux},${a0[1]+uy}M${Q[0]+nx*.25},${Q[1]+ny*.25}L${b0[0]+ux},${b0[1]+uy}M${a0[0]},${a0[1]}L${b[0]},${b[1]}`);
+    D.lab.setAttribute('transform', `translate(${(a0[0]+b0[0])/2} ${(a0[1]+b0[1])/2})`);
+    D.lab.setAttribute('opacity', E(drawU, .6, .4));
+    D.tx.textContent = label;
+  }
+  setDim(D1, K.sh, K.el1, 78, `${L1} mm`, E(t, T.cad + .1, .6));
+  setDim(D2, K.el1, K.wr, 62, `${L2} mm`, E(t, T.cad + .35, .6));
+  { // elbow angle arc
+    const r = 70, th1 = K.th[0], th2 = K.th[1];
+    const u = E(t, T.cad + .6, .5);
+    const p = th => [K.el1[0] + r*Math.sin(rad(th)), K.el1[1] - r*Math.cos(rad(th))];
+    const s = p(th1), e = p(lerp(th1, th2, u));
+    arcP.setAttribute('d', `M${s[0]},${s[1]}A${r},${r} 0 0 1 ${e[0]},${e[1]}`);
+    const m = [K.el1[0] + (r+40)*Math.sin(rad((th1+th2)/2)), K.el1[1] - (r+40)*Math.cos(rad((th1+th2)/2))];
+    arcT.setAttribute('x', m[0]); arcT.setAttribute('y', m[1] + 8); arcT.textContent = `${Math.round(a[1])}°`;
+    arcT.setAttribute('opacity', E(u, .5, .5));
+  }
+
+  // ----- computer vision (6.3 -> 9.3) -----
+  const camU = E(t, T.cv - .1, IN);
+  camG.setAttribute('opacity', camU);
+  camG.setAttribute('transform', `translate(57 -49) scale(${lerp(.6, 1, camU)}) translate(-57 49)`);
+  camLed.setAttribute('opacity', t > T.cv ? (Math.sin(t * 9) > 0 ? 1 : .25) : 0);
+  const cvU = E(t, T.cv + .15, .5) * (1 - E(t, T.cvOut, OUT));
+  cvG.setAttribute('opacity', cvU);
+  const lens = K.loc3(57, -64);
+  const pad = 16 + 6 * (1 - E(t, T.cv + .4, .5));
+  const bx0 = cx0 - pad, by0 = cy0 - pad, bx1 = cx0 + cs + pad, by1 = TABLE + pad * .3;
+  cone.setAttribute('d', `M${lens[0]},${lens[1]}L${bx0},${by1}L${bx1},${by1}Z`);
+  const sc = (t * 0.9) % 1, sy = lerp(lens[1], by1, sc);
+  const f = (sy - lens[1]) / (by1 - lens[1]);
+  scan.setAttribute('x1', lerp(lens[0], bx0, f)); scan.setAttribute('x2', lerp(lens[0], bx1, f));
+  scan.setAttribute('y1', sy); scan.setAttribute('y2', sy); scan.setAttribute('opacity', .5 * Math.sin(sc * Math.PI));
+  const k = 22;
+  det.setAttribute('d', `M${bx0},${by0+k}V${by0}H${bx0+k}M${bx1-k},${by0}H${bx1}V${by0+k}M${bx1},${by1-k}V${by1}H${bx1-k}M${bx0+k},${by1}H${bx0}V${by1-k}`);
+  detTag.setAttribute('transform', `translate(${bx0} ${by0 - 8})`);
+  detTag.setAttribute('opacity', E(t, T.cv + .5, .3));
+
+  // ----- servos (9.6 -> 14.2) -----
+  const sU = (i) => E(t, T.servo + i * .15, IN) * (1 - E(t, T.servoOut, OUT));
+  const pulse = .75 + .25 * Math.sin(t * 5);
+  [J1, J2, J3].forEach((J, i) => {
+    const u = sU(i);
+    J.glow.setAttribute('opacity', u * pulse);
+    J.ring.setAttribute('opacity', u);
+    J.ring.setAttribute('stroke', C.acc);
+    J.ring.setAttribute('r', J.r + 9 + 3 * Math.sin(t * 5));
+  });
+  const jw = [K.sh, K.el1, K.wr];
+  const offs = [[-170, 10], [-150, -48], [44, -70]];
+  R.forEach((r, i) => {
+    const u = sU(i);
+    r.g.setAttribute('opacity', u);
+    r.g.setAttribute('transform', `translate(${jw[i][0] + offs[i][0]} ${jw[i][1] + offs[i][1]})`);
+    r.tx.textContent = `θ${i+1} ${String(Math.round(a[i])).padStart(3, ' ')}°`;
+  });
+
+  // ----- fix it (14.5 -> 16.5) -----
+  const redU = E(t, T.broke, .2) * (1 - E(t, T.fixed, .3));
+  const greenU = E(t, T.fixed, .3) * (1 - E(t, T.fixed + 1.6, .6));
+  const flash = .55 + .45 * Math.cos((t - T.broke) * 12);
+  J2.glow.setAttribute('fill', redU > 0.01 ? 'url(#glowR)' : (greenU > 0.01 ? 'url(#glowG)' : 'url(#glowO)'));
+  if (redU > 0.01 || greenU > 0.01) {
+    J2.glow.setAttribute('opacity', Math.max(redU * flash, greenU));
+    J2.ring.setAttribute('opacity', Math.max(redU, greenU));
+    J2.ring.setAttribute('stroke', redU > greenU ? C.red : C.green);
+  }
+  J2.p.solid.setAttribute('fill', redU > 0.01 ? mix(C.acc, C.red, redU * flash) : C.acc);
+  const bp = [K.el1[0] + 54, K.el1[1] - 74];
+  const xu = E(t, T.broke + .1, IN) * (1 - E(t, T.fixed - .2, OUT));
+  xBadge.setAttribute('opacity', xu);
+  xBadge.setAttribute('transform', `translate(${bp[0]} ${bp[1]}) scale(${lerp(.7, 1, xu)})`);
+  const ou = E(t, T.fixed, IN);
+  okBadge.setAttribute('opacity', ou); okBadge.setAttribute('transform', `translate(${bp[0]} ${bp[1]}) scale(${lerp(.7, 1, ou)})`);
+  const wu = E(t, T.wrench, IN) * (1 - E(t, T.fixed - .1, OUT));
+  const turn = 28 * Math.sin((t - T.wrench) * 7.5) * clamp((t - T.wrench) * 3);
+  wrench.setAttribute('opacity', wu);
+  wrench.setAttribute('transform', `translate(${K.el1[0]} ${K.el1[1]}) rotate(${42 + turn}) translate(-66 0) scale(1.15)`);
+
+  // ----- callouts -----
+  placeCallout(C1, env(t, T.cad, T.solid), lerp2(K.sh, K.el1, .5, 26), 'left');
+  placeCallout(C2, env(t, T.cv, T.cvOut), lens, 'right');
+  placeCallout(C3, env(t, T.servo, T.servoOut), [K.sh[0] - 30, K.sh[1] + 2], 'left');
+  placeCallout(C4, env(t, T.broke), [K.el1[0], K.el1[1] - 24], 'right');
+}
+// point on link at fraction f, nudged sideways (to sit on the link's left edge)
+function lerp2(P, Q, f, off) { const x = lerp(P[0], Q[0], f), y = lerp(P[1], Q[1], f); const dx = Q[0]-P[0], dy = Q[1]-P[1], l = Math.hypot(dx, dy); return [x + dy / l * off, y - dx / l * off]; }
+
+window.render = render;
+window.ready = fontsReady.then(() => {
+  C1 = callout([['Design the ', C.text], ['CAD', C.acc], ['?', C.text]], 150, 300);
+  C2 = callout([['Computer vision', C.acc], ['?', C.text]], 1280, 150);
+  C3 = callout([['Align the ', C.text], ['servos', C.acc], ['?', C.text]], 110, 600);
+  C4 = callout([['Fix it when it ', C.text], ['broke', C.acc], ['?', C.text]], 1200, 130);
+  render(0);
+});
+</script>
+</body>
+</html>

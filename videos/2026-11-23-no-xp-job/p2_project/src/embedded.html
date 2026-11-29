@@ -1,0 +1,240 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="common.js"></script>
+<script>
+// Clip B: "or maybe you want to be an embedded software engineer ... RISC-V processor?"
+window.DURATION = 16.5;
+const T = {head: 0.25, code: 0.35, type0: 0.75, cps: 30, slide: 6.3, board: 6.85, label: 7.15,
+  out: 9.6, boardMove: 9.65, lift: 10.1, morph1: 10.75, stage0: 10.55, pulse0: 10.95, end: 16.5};
+
+// ---------- layers ----------
+const headL = el('g'), codeL = el('g'), linkL = el('g'), boardL = el('g'), ghostL = el('g'), cardL = el('g'), labelL = el('g');
+
+// heading
+const head = rich(headL, [['Embedded', C.acc], [' software', C.text]], {x: 960, y: 190, 'text-anchor': 'middle', 'font-size': 76, 'font-weight': 800, 'letter-spacing': '-1'});
+
+// ---------- code card ----------
+const CODE = [
+  [['#include ', C.blue], ['"board.h"', C.green]],
+  [],
+  [['int ', C.blue], ['main', C.amber], ['(', C.sec], ['void', C.blue], [') {', C.sec]],
+  [['  gpio_init', C.text], ['(', C.sec], ['LED_PIN', C.acc], [', ', C.sec], ['OUTPUT', C.acc], [');', C.sec]],
+  [['  while ', C.blue], ['(', C.sec], ['1', C.amber], [') {', C.sec]],
+  [['    gpio_toggle', C.text], ['(', C.sec], ['LED_PIN', C.acc], [');', C.sec]],
+  [['    delay_ms', C.text], ['(', C.sec], ['500', C.amber], [');', C.sec]],
+  [['  }', C.sec]],
+  [['}', C.sec]],
+];
+const CW = 720, CHh = 480;
+const codeCard = el('g', {}, codeL);
+el('rect', {x: 0, y: 0, width: CW, height: CHh, rx: 16, fill: C.card, stroke: C.border, filter: 'url(#shadow)'}, codeCard);
+el('path', {d: `M0,16A16,16 0 0 1 16,0H${CW-16}A16,16 0 0 1 ${CW},16V58H0Z`, fill: '#1B1B20'}, codeCard);
+el('line', {x1: 0, y1: 58, x2: CW, y2: 58, stroke: C.border}, codeCard);
+[0, 1, 2].forEach(i => el('circle', {cx: 30 + i * 24, cy: 29, r: 7, fill: '#3A3A44'}, codeCard));
+txt(codeCard, 'blink.c', {x: CW / 2, y: 37, 'text-anchor': 'middle', 'font-family': 'JBM', 'font-size': 22, fill: C.sec});
+const hiRow = el('rect', {x: 12, width: CW - 24, height: 40, rx: 8, fill: C.acc, opacity: 0}, codeCard);
+const lineEls = CODE.map((toks, i) => {
+  txt(codeCard, String(i + 1), {x: 44, y: 112 + i * 42, 'text-anchor': 'end', 'font-family': 'JBM', 'font-size': 22, fill: '#4A4A54'});
+  const e = el('text', {x: 68, y: 112 + i * 42, 'font-family': 'JBM', 'font-size': 27}, codeCard); e.style.whiteSpace = 'pre';
+  const spans = toks.map(([s, c]) => { const sp = el('tspan', {fill: c}, e); return {sp, s}; });
+  return spans;
+});
+const cursor = el('rect', {width: 15, height: 32, fill: C.acc}, codeCard);
+const totalChars = CODE.reduce((n, l) => n + l.reduce((m, [s]) => m + s.length, 0) + 1, 0);
+let charW = 16.2;
+
+// ---------- dev board ----------
+const BW = 760, BH = 460;
+const board = el('g', {}, boardL);
+el('rect', {x: 6, y: 18, width: BW, height: BH, rx: 24, fill: '#000', opacity: .45, filter: 'url(#blur16)'}, board);
+el('rect', {x: 0, y: 0, width: BW, height: BH, rx: 24, fill: '#12201A', stroke: '#2E4C3D', 'stroke-width': 2.5}, board);
+// traces
+const tr = el('g', {stroke: C.green, 'stroke-opacity': .3, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, board);
+['M300,170 V120 L270,90 V48', 'M340,140 V48', 'M420,140 V96 L450,66 V48', 'M460,170 H520 L560,130 H610',
+ 'M460,290 H540 L580,330 V412', 'M420,320 V412', 'M340,320 V370 L300,410', 'M300,290 H220 L190,320 V412',
+ 'M300,230 H120 L100,250', 'M460,230 H600 L630,200 H680', 'M60,230 H110'].forEach(d => el('path', {d}, tr));
+const vias = el('g', {fill: C.green, 'fill-opacity': .5}, board);
+[[270, 90], [450, 66], [560, 130], [580, 330], [300, 410], [190, 320], [100, 250], [630, 200]].forEach(([x, y]) => el('circle', {cx: x, cy: y, r: 6}, vias));
+// header pins
+const hdr = el('g', {}, board);
+for (let i = 0; i < 18; i++) {
+  for (const y of [26, 418]) { el('rect', {x: 120 + i * 30, y, width: 16, height: 16, rx: 3, fill: '#2B2B31', stroke: '#6B6B75', 'stroke-width': 1.5}, hdr); el('circle', {cx: 128 + i * 30, cy: y + 8, r: 3.2, fill: '#C9A85C'}, hdr); }
+}
+// mounting holes
+[[30, 30], [BW - 30, 30], [30, BH - 30], [BW - 30, BH - 30]].forEach(([x, y]) => { el('circle', {cx: x, cy: y, r: 12, fill: C.bg, stroke: '#8E8E98', 'stroke-width': 3}, board); });
+// USB connector
+el('rect', {x: -18, y: 196, width: 70, height: 68, rx: 6, fill: '#8B8B95', stroke: '#B7B7C0', 'stroke-width': 2}, board);
+el('rect', {x: -18, y: 214, width: 34, height: 32, rx: 3, fill: '#2B2B31'}, board);
+// small parts
+[[230, 150], [230, 190], [520, 380], [560, 380], [660, 300], [660, 340]].forEach(([x, y]) => { el('rect', {x, y, width: 24, height: 12, rx: 2, fill: '#33302A'}, board); el('rect', {x, y, width: 5, height: 12, fill: '#B9B9C3'}, board); el('rect', {x: x + 19, y, width: 5, height: 12, fill: '#B9B9C3'}, board); });
+el('rect', {x: 500, y: 196, width: 46, height: 22, rx: 11, fill: '#9C9CA6', stroke: '#C9C9D1'}, board);
+// MCU chip
+const CHIP = {x: 290, y: 140, s: 180};
+const chipG = el('g', {}, board);
+for (let i = 0; i < 8; i++) {
+  const o = 22 + i * 19.5;
+  el('rect', {x: CHIP.x + o - 4, y: CHIP.y - 12, width: 8, height: 12, fill: '#B9B9C3'}, chipG);
+  el('rect', {x: CHIP.x + o - 4, y: CHIP.y + CHIP.s, width: 8, height: 12, fill: '#B9B9C3'}, chipG);
+  el('rect', {x: CHIP.x - 12, y: CHIP.y + o - 4, width: 12, height: 8, fill: '#B9B9C3'}, chipG);
+  el('rect', {x: CHIP.x + CHIP.s, y: CHIP.y + o - 4, width: 12, height: 8, fill: '#B9B9C3'}, chipG);
+}
+const chipBody = el('rect', {x: CHIP.x, y: CHIP.y, width: CHIP.s, height: CHIP.s, rx: 12, fill: '#1A1A1F', stroke: '#3A3A44', 'stroke-width': 2}, chipG);
+el('circle', {cx: CHIP.x + 24, cy: CHIP.y + 24, r: 7, fill: '#2C2C33'}, chipG);
+txt(chipG, 'MCU', {x: CHIP.x + CHIP.s / 2, y: CHIP.y + 102, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 800, fill: C.text});
+txt(chipG, '32-bit', {x: CHIP.x + CHIP.s / 2, y: CHIP.y + 136, 'text-anchor': 'middle', 'font-family': 'JBM', 'font-size': 20, fill: C.sec});
+const chipHi = el('rect', {x: CHIP.x - 8, y: CHIP.y - 8, width: CHIP.s + 16, height: CHIP.s + 16, rx: 16, fill: 'none', stroke: C.acc, 'stroke-width': 3, opacity: 0}, board);
+// LED
+const LED = {x: 640, y: 112};
+const ledGlow = el('circle', {cx: LED.x + 14, cy: LED.y + 9, r: 80, fill: 'url(#glowG)', opacity: 0}, board);
+const ledBody = el('rect', {x: LED.x, y: LED.y, width: 28, height: 18, rx: 4, fill: '#1F3A2C', stroke: '#3C5E4C', 'stroke-width': 1.5}, board);
+txt(board, 'LED', {x: LED.x + 14, y: LED.y + 46, 'text-anchor': 'middle', 'font-family': 'JBM', 'font-size': 18, fill: '#7FA390'}, board);
+txt(board, 'DEV-BOARD v1', {x: 66, y: 110, 'font-family': 'JBM', 'font-size': 18, fill: '#7FA390'});
+
+// label under board
+const label = rich(labelL, [['Microcontroller', C.text]], {'text-anchor': 'middle', 'font-size': 44, 'font-weight': 800});
+
+// ---------- ghost chip -> RISC-V card ----------
+const ghost = el('rect', {rx: 12, fill: '#1A1A1F', stroke: C.acc, 'stroke-width': 2.5, filter: 'url(#shadow)'}, ghostL);
+const CARD = {x: 150, y: 110, w: 1620, h: 410};
+const cardTitle = rich(cardL, [['RISC-V', C.acc], [' core', C.text]], {x: CARD.x + 44, y: CARD.y + 80, 'font-size': 54, 'font-weight': 800, 'letter-spacing': '-0.5'});
+const cardSub = txt(cardL, '5-stage pipeline', {x: CARD.x + CARD.w - 44, y: CARD.y + 76, 'text-anchor': 'end', 'font-family': 'JBM', 'font-size': 24, fill: C.sec});
+const STAGES = [['Fetch', 'IF'], ['Decode', 'ID'], ['Execute', 'EX'], ['Memory', 'MEM'], ['Writeback', 'WB']];
+const SW = 262, SG = 50, SY = CARD.y + 150, SHh = 170;
+const SX0 = CARD.x + (CARD.w - (5 * SW + 4 * SG)) / 2;
+const TRACK = SY + SHh + 36;
+const wire = el('line', {x1: SX0 + 10, y1: TRACK, x2: SX0 + 5 * SW + 4 * SG - 10, y2: TRACK, stroke: '#2E2E36', 'stroke-width': 4, 'stroke-linecap': 'round'}, cardL);
+const arrows = el('g', {}, cardL);
+const stages = STAGES.map(([name, ab], i) => {
+  const x = SX0 + i * (SW + SG);
+  const g = el('g', {}, cardL);
+  const box = el('rect', {x, y: SY, width: SW, height: SHh, rx: 14, fill: '#1C1C21', stroke: '#3A3A44', 'stroke-width': 2}, g);
+  const glow = el('rect', {x, y: SY, width: SW, height: SHh, rx: 14, fill: C.acc, opacity: 0}, g);
+  txt(g, ab, {x: x + 24, y: SY + 46, 'font-family': 'JBM', 'font-size': 24, 'font-weight': 500, fill: C.sec});
+  txt(g, name, {x: x + 24, y: SY + 126, 'font-size': 40, 'font-weight': 700, fill: C.text});
+  if (i < 4) el('path', {d: `M${x + SW + 12},${SY + SHh / 2 - 12}L${x + SW + SG - 12},${SY + SHh / 2}L${x + SW + 12},${SY + SHh / 2 + 12}Z`, fill: '#5A5A64'}, arrows);
+  return {g, box, glow, x};
+});
+const pulseL = el('g', {}, cardL);
+const trail = el('line', {stroke: C.acc, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: .7}, pulseL);
+const pulseGlow = el('circle', {r: 46, fill: 'url(#glowO)'}, pulseL);
+const pulse = el('circle', {r: 11, fill: C.acc}, pulseL);
+const explode = el('g', {}, linkL);
+const ex1 = el('line', {stroke: C.acc, 'stroke-width': 2, 'stroke-dasharray': '8 10', opacity: .5}, explode);
+const ex2 = el('line', {stroke: C.acc, 'stroke-width': 2, 'stroke-dasharray': '8 10', opacity: .5}, explode);
+
+function boardPose(t) {
+  // side-by-side (right) -> lower centre, smaller
+  const u = IO(t, T.boardMove, .7);
+  const s = lerp(1, .66, u);
+  const x = lerp(1040, 960 - BW * .66 / 2, u), y = lerp(300, 600, u);
+  return {x, y, s};
+}
+
+function render(t) {
+  // heading
+  const hu = env(t, T.head, T.out);
+  headL.setAttribute('opacity', hu); headL.setAttribute('transform', popT(960, 170, hu));
+
+  // code card position: centred -> left at T.slide -> exits at T.out
+  const slideU = IO(t, T.slide, .5);
+  const cu = env(t, T.code, T.out);
+  const cx = lerp(960 - CW / 2, 150, slideU) - 40 * E(t, T.out, OUT);
+  codeL.setAttribute('opacity', cu);
+  codeCard.setAttribute('transform', `translate(${cx} 300) ` + popT(CW / 2, CHh / 2, cu));
+  // typing
+  let rem = Math.max(0, Math.floor((t - T.type0) * T.cps));
+  const done = rem >= totalChars;
+  let cl = 0, cc = 0;
+  CODE.forEach((toks, li) => {
+    let k = 0;
+    lineEls[li].forEach(({sp, s}) => { const kk = rem < 0 ? 0 : clamp(rem - k, 0, s.length); sp.textContent = s.slice(0, kk); k += kk; });
+    if (rem < 0) return;
+    cl = li; cc = k; rem -= k;
+    if (rem > 0) { rem -= 1; if (li < CODE.length - 1) { cl = li + 1; cc = 0; } } else rem = -1;
+  });
+  cursor.setAttribute('x', 68 + cc * charW + 2); cursor.setAttribute('y', 112 + cl * 42 - 25);
+  const blink = done ? (Math.floor(t * 2.2) % 2 === 0 ? 1 : 0) : 1;
+  cursor.setAttribute('opacity', t < T.type0 ? 0 : blink);
+
+  // LED: toggles every 0.5 s once the board is on screen (matches delay_ms(500))
+  const on = t > T.board + .15 && Math.floor((t - T.board) / .5) % 2 === 0;
+  ledBody.setAttribute('fill', on ? '#7CF5BE' : '#1F3A2C');
+  ledGlow.setAttribute('opacity', on ? 1 : 0);
+  hiRow.setAttribute('y', 112 + 5 * 42 - 29);
+  hiRow.setAttribute('opacity', t > T.board ? (on ? .16 : .05) : 0);
+
+  // board
+  const bu = E(t, T.board, IN);
+  const P = boardPose(t);
+  boardL.setAttribute('opacity', bu);
+  board.setAttribute('transform', `translate(${P.x} ${P.y}) scale(${P.s}) ` + popT(BW / 2, BH / 2, bu));
+  const lu = env(t, T.label, T.out);
+  label.setAttribute('x', P.x + BW * P.s / 2); label.setAttribute('y', P.y + BH * P.s + 86);
+  labelL.setAttribute('opacity', lu);
+
+  // chip lift + morph into the RISC-V card
+  const chipW = {x: P.x + CHIP.x * P.s, y: P.y + CHIP.y * P.s, s: CHIP.s * P.s};
+  const lift = E(t, T.lift, .2);
+  const m = IO(t, T.lift + .12, T.morph1 - T.lift - .12);
+  chipHi.setAttribute('opacity', E(t, T.lift, .2));
+  if (t >= T.lift) {
+    const gx = lerp(chipW.x, CARD.x, m), gy = lerp(chipW.y - 22 * lift, CARD.y, m);
+    const gw = lerp(chipW.s, CARD.w, m), gh = lerp(chipW.s, CARD.h, m);
+    ghost.setAttribute('x', gx); ghost.setAttribute('y', gy); ghost.setAttribute('width', gw); ghost.setAttribute('height', gh);
+    ghost.setAttribute('rx', lerp(12, 16, m));
+    ghost.setAttribute('fill', mix('#1A1A1F', C.card, m));
+    ghost.setAttribute('stroke', mix(C.acc, C.border, E(t, T.morph1, .4)));
+    ghost.setAttribute('opacity', 1);
+    // exploded-view guides from the chip on the board to the card
+    const eu = E(t, T.morph1 - .1, .3);
+    ex1.setAttribute('x1', chipW.x); ex1.setAttribute('y1', chipW.y); ex1.setAttribute('x2', gx + 40); ex1.setAttribute('y2', gy + gh);
+    ex2.setAttribute('x1', chipW.x + chipW.s); ex2.setAttribute('y1', chipW.y); ex2.setAttribute('x2', gx + gw - 40); ex2.setAttribute('y2', gy + gh);
+    explode.setAttribute('opacity', eu);
+    ex1.setAttribute('stroke-dashoffset', -t * 40); ex2.setAttribute('stroke-dashoffset', -t * 40);
+  } else { ghost.setAttribute('opacity', 0); explode.setAttribute('opacity', 0); }
+
+  // card contents
+  const tu = E(t, T.morph1 - .15, IN);
+  cardTitle.setAttribute('opacity', tu); cardSub.setAttribute('opacity', tu * E(t, T.morph1 + .2, IN));
+  stages.forEach((s, i) => {
+    const u = E(t, T.stage0 + .1 + i * .09, IN);
+    s.g.setAttribute('opacity', u);
+    s.g.setAttribute('transform', popT(s.x + SW / 2, SY + SHh / 2, u));
+  });
+  const wu = E(t, T.stage0 + .5, .4);
+  wire.setAttribute('opacity', wu); arrows.setAttribute('opacity', wu);
+  // pulse travels Fetch -> Writeback, loops
+  const per = 1.25;
+  if (t > T.pulse0) {
+    const ph = ((t - T.pulse0) % per) / per;
+    const x0 = SX0 + 10, x1 = SX0 + 5 * SW + 4 * SG - 10;
+    const px = lerp(x0, x1, easeIO(ph));
+    const fade = Math.sin(Math.PI * ph) ** .4;
+    pulse.setAttribute('cx', px); pulse.setAttribute('cy', TRACK);
+    trail.setAttribute('x1', Math.max(x0, px - 200)); trail.setAttribute('x2', px); trail.setAttribute('y1', TRACK); trail.setAttribute('y2', TRACK);
+    pulseGlow.setAttribute('cx', px); pulseGlow.setAttribute('cy', TRACK);
+    pulseL.setAttribute('opacity', fade * E(t, T.pulse0, .2));
+    stages.forEach((s) => {
+      const d = Math.abs(px - (s.x + SW / 2)) / (SW * .7);
+      const h = clamp(1 - d) * fade;
+      s.glow.setAttribute('opacity', .12 * h);
+      s.box.setAttribute('stroke', mix('#3A3A44', C.acc, h));
+    });
+  } else pulseL.setAttribute('opacity', 0);
+}
+
+window.render = render;
+window.ready = fontsReady.then(() => {
+  const probe = txt(svg, 'MMMMMMMMMM', {'font-family': 'JBM', 'font-size': 27});
+  charW = probe.getComputedTextLength() / 10; probe.remove();
+  render(0);
+});
+</script>
+</body>
+</html>

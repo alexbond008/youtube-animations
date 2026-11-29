@@ -1,0 +1,479 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/Inter-Regular.woff2)}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/Inter-Medium.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/Inter-SemiBold.woff2)}
+@font-face{font-family:Inter;font-weight:700;src:url(fonts/Inter-Bold.woff2)}
+@font-face{font-family:Inter;font-weight:800;src:url(fonts/Inter-ExtraBold.woff2)}
+@font-face{font-family:JBM;font-weight:400;src:url(fonts/JetBrainsMono-Regular.woff2)}
+@font-face{font-family:JBM;font-weight:500;src:url(fonts/JetBrainsMono-Medium.woff2)}
+html,body{margin:0;padding:0;overflow:hidden;background:#0E0E10}
+#stage{position:relative;background-color:#0E0E10;
+  background-image:radial-gradient(circle,#23232A 1.2px,transparent 1.5px);background-size:24px 24px;background-position:12px 12px}
+svg{display:block}
+text{font-family:Inter}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:JBM}
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script>
+// p1_judgment: two concept clips. Clip time 0 = first spoken word.
+//   scene=reject -> reject_feedback_1080p.mp4   scene=yes -> yes_spam_1080p.mp4
+const Q = new URLSearchParams(location.search);
+const W = +(Q.get('w')||1920), H = +(Q.get('h')||1080);
+const SCENE = Q.get('scene')||'reject';
+const stage = document.getElementById('stage');
+stage.style.width = W+'px'; stage.style.height = H+'px';
+const svg = document.getElementById('svg');
+svg.setAttribute('width',W); svg.setAttribute('height',H); svg.setAttribute('viewBox','0 0 1920 1080');
+
+const C = {bg:'#0E0E10',card:'#16161A',border:'#2A2A30',text:'#F5F5F7',sec:'#A1A1AA',
+  acc:'#D97757',blue:'#4DA3FF',green:'#3DDC97',red:'#FF5A4E',amber:'#F5B800',row:'#1C1C21',edge:'#3A3A44',dim:'#5A5A64',softRed:'#E8665C'};
+
+// ---------- helpers ----------
+const NS='http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent=svg){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;}
+function txt(parent, s, attrs){const e=el('text',attrs,parent);e.textContent=s;return e;}
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+function bez(x1,y1,x2,y2){return function(x){if(x<=0)return 0;if(x>=1)return 1;let t=x;for(let i=0;i<14;i++){const cx=3*x1*t*(1-t)**2+3*x2*t*t*(1-t)+t**3-x;const dx=3*x1*(1-t)**2+6*(x2-x1)*t*(1-t)+3*(1-x2)*t*t;if(Math.abs(dx)<1e-6)break;t-=cx/dx;t=clamp(t);}return 3*y1*t*(1-t)**2+3*y2*t*t*(1-t)+t**3;}}
+const ease=bez(.2,.8,.2,1);
+const easeIO=bez(.65,0,.35,1);
+const easeIn=bez(.5,0,.9,.4);
+const drain=bez(.3,0,.25,1);
+const progEase=bez(.3,.45,.4,1);
+const prog=(t,s,d)=>clamp((t-s)/d);
+const E=(t,s,d)=>ease(prog(t,s,d));
+function mix(hexA,hexB,u){u=clamp(u);const a=parseInt(hexA.slice(1),16),b=parseInt(hexB.slice(1),16);const r=Math.round(lerp(a>>16,b>>16,u)),g=Math.round(lerp((a>>8)&255,(b>>8)&255,u)),bl=Math.round(lerp(a&255,b&255,u));return '#'+((1<<24)+(r<<16)+(g<<8)+bl).toString(16).slice(1);}
+const pulse=(t,s,d)=>{const p=(t-s)/d;if(p<0||p>1)return 0;return p<1/6?Math.sin(p*3*Math.PI):(1-(p-1/6)/(5/6))**1.5;};
+const blink=(t,t0=0)=>(((t-t0)%1.0+1)%1.0)<0.55?1:0; // 1 s block-cursor blink
+const set=(e,a)=>{for(const k in a)e.setAttribute(k,a[k]);};
+
+const defs=el('defs');
+defs.innerHTML=`
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="20" stdDeviation="30" flood-color="#000" flood-opacity=".55"/></filter>
+<filter id="shadowS" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+<filter id="blur8" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+<radialGradient id="glow"><stop offset="0" stop-color="${C.acc}" stop-opacity=".5"/><stop offset=".45" stop-color="${C.acc}" stop-opacity=".16"/><stop offset="1" stop-color="${C.acc}" stop-opacity="0"/></radialGradient>
+<radialGradient id="glowR"><stop offset="0" stop-color="${C.red}" stop-opacity=".45"/><stop offset=".5" stop-color="${C.red}" stop-opacity=".12"/><stop offset="1" stop-color="${C.red}" stop-opacity="0"/></radialGradient>
+<radialGradient id="lensG" cx="35%" cy="30%"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".16"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".04"/></radialGradient>
+`;
+function card(parent,x,y,w,h,attrs={}){
+  return el('rect',Object.assign({x,y,width:w,height:h,rx:16,fill:C.card,stroke:C.border,'stroke-width':1.5,filter:'url(#shadow)'},attrs),parent);
+}
+// SVG glyphs (font subsets lack these)
+function chevron(parent,x,y,s,color,sw=4){ // ❯ centred on (x,y)
+  return el('path',{d:`M${x-s*0.3} ${y-s*0.5} L${x+s*0.3} ${y} L${x-s*0.3} ${y+s*0.5}`,fill:'none',stroke:color,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'},parent);
+}
+function tick(parent,x,y,s,color,sw=4){ // ✓
+  return el('path',{d:`M${x-s*0.5} ${y+s*0.02} L${x-s*0.15} ${y+s*0.36} L${x+s*0.5} ${y-s*0.38}`,fill:'none',stroke:color,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'},parent);
+}
+function cross(parent,x,y,s,color,sw){ // ✗
+  return el('path',{d:`M${x-s/2} ${y-s/2} L${x+s/2} ${y+s/2} M${x+s/2} ${y-s/2} L${x-s/2} ${y+s/2}`,fill:'none',stroke:color,'stroke-width':sw,'stroke-linecap':'round'},parent);
+}
+function warn(parent,x,y,s,color){ // small warning triangle
+  const g=el('g',{transform:`translate(${x},${y})`},parent);
+  el('path',{d:`M0 ${-s*0.5} L${s*0.55} ${s*0.45} L${-s*0.55} ${s*0.45} Z`,fill:'none',stroke:color,'stroke-width':2.6,'stroke-linejoin':'round'},g);
+  el('line',{x1:0,y1:-s*0.15,x2:0,y2:s*0.12,stroke:color,'stroke-width':2.6,'stroke-linecap':'round'},g);
+  el('circle',{cx:0,cy:s*0.29,r:1.7,fill:color},g);
+  return g;
+}
+
+// ======================================================================
+// Clip 1: reject_feedback  (AI output -> flags -> judgment scan -> REJECTED -> feedback)
+// ======================================================================
+function sceneReject(){
+  const T={type0:0.08, cps0:33, think0:1.32, slide:1.90, out:2.20, rows0:2.36, rowGap:0.15,
+    flags:[3.80,4.15,4.50], lensIn:7.50, lensLand:7.79, scan:[7.79,8.13,8.47,8.80,9.13,9.46],
+    lensOut:9.76, stamp0:9.73, stamp:9.85, fbIn:9.92, type1:10.00, cps1:36, end:11.75};
+  const X0=360, W0=1200, CY0=200, CH=590;
+  const PROMPT='Build me my own personal finance book.';
+  const FB='Too generic. Only chapters 8 and 20, with 2027 examples.';
+  const CW0=30*0.6, CW1=30*0.6; // JetBrains Mono advance = 0.6em
+
+  // --- prompt bar
+  const pg=el('g',{});
+  const PDY=330;
+  card(pg,X0,72,W0,92);
+  chevron(pg,X0+44,118,24,C.acc,4.5);
+  const pText=txt(pg,'',{x:X0+76,y:128,'font-size':30,fill:C.text,class:'mono'});
+  const pCur=el('rect',{x:X0+76,y:100,width:17,height:36,fill:C.acc},pg);
+
+  // --- thinking dots
+  const th=el('g',{opacity:0},svg);
+  const thDots=[0,1,2].map(i=>el('circle',{cx:X0+52+i*22,cy:CY0+52,r:7,fill:C.acc},th));
+  txt(th,'thinking',{x:X0+120,y:CY0+62,'font-size':30,fill:C.sec,class:'mono'});
+
+  // --- output card
+  const oc=el('g',{opacity:0});
+  const ocInner=el('g',{},oc);
+  const ocRect=card(ocInner,X0,CY0,W0,CH);
+  const tagW=150;
+  el('rect',{x:X0+40,y:CY0+34,width:tagW,height:42,rx:10,fill:mix(C.card,C.acc,0.16),stroke:mix(C.card,C.acc,0.55),'stroke-width':1.5},ocInner);
+  txt(ocInner,'AI output',{x:X0+40+tagW/2,y:CY0+64,'text-anchor':'middle','font-size':26,'font-weight':500,fill:C.acc,class:'mono'});
+  txt(ocInner,'Your personal finance book',{x:X0+40,y:CY0+134,'font-size':48,'font-weight':700,fill:C.text});
+  txt(ocInner,'6 chapters',{x:X0+W0-44,y:CY0+64,'text-anchor':'end','font-size':28,'font-weight':500,fill:C.sec});
+  el('line',{x1:X0+40,y1:CY0+168,x2:X0+W0-40,y2:CY0+168,stroke:C.border,'stroke-width':1.5},ocInner);
+  const ROWS=[
+    {t:'Introduction to money',flag:'generic'},
+    {t:'Why saving matters'},
+    {t:'Stock tips from 1972',flag:'outdated'},
+    {t:'Reading market moods'},
+    {t:'Margin of safety'},
+    {t:'Bonds, funds, taxes, insurance, crypto and more',flag:'too long'},
+  ];
+  const RY0=CY0+226, RDY=66;
+  let fi=0;
+  const rows=ROWS.map((r,i)=>{
+    const g=el('g',{opacity:0},ocInner);
+    const y=RY0+i*RDY;
+    const hl=el('rect',{x:X0+24,y:y-40,width:W0-48,height:56,rx:10,fill:'#FFFFFF',opacity:0},g);
+    const sweep=el('rect',{x:X0+108,y:y-36,width:0,height:48,rx:8,fill:C.amber,opacity:0.28},g);
+    txt(g,String(i+1).padStart(2,'0'),{x:X0+48,y,'font-size':30,fill:C.sec,class:'mono'});
+    const tt=txt(g,r.t,{x:X0+120,y,'font-size':34,'font-weight':500,fill:C.text});
+    const o={g,hl,sweep,tt,y,flag:null,tw:0};
+    if(r.flag){
+      const fg=el('g',{opacity:0},g);
+      const fw=r.flag.length*16+76;
+      const fx=X0+W0-48-fw;
+      el('rect',{x:fx,y:y-37,width:fw,height:48,rx:24,fill:mix(C.card,C.amber,0.16),stroke:mix(C.card,C.amber,0.7),'stroke-width':2},fg);
+      warn(fg,fx+30,y-13,22,C.amber);
+      txt(fg,r.flag,{x:fx+52,y:y-2,'font-size':28,'font-weight':600,fill:C.amber});
+      o.flag=fg;o.fx=fx+fw/2;o.ft=T.flags[fi++];
+    }
+    return o;
+  });
+  const oCur=el('rect',{x:0,y:0,width:16,height:38,fill:C.acc,opacity:0},ocInner);
+
+  // --- lens (your judgment)
+  const lens=el('g',{opacity:0});
+  el('line',{x1:50,y1:50,x2:104,y2:104,stroke:C.acc,'stroke-width':16,'stroke-linecap':'round'},lens);
+  el('circle',{r:70,fill:'url(#lensG)',stroke:C.text,'stroke-width':6,filter:'url(#shadowS)'},lens);
+  el('path',{d:'M-40 -28 A50 50 0 0 1 -18 -48',fill:'none',stroke:'#FFFFFF','stroke-width':5,'stroke-linecap':'round',opacity:.5},lens);
+
+  // --- stamp
+  const stG=el('g',{opacity:0});
+  const ring=el('rect',{x:-320,y:-86,width:640,height:172,rx:20,fill:'none',stroke:C.red,'stroke-width':6,opacity:0},stG);
+  const stamp=el('g',{},stG);
+  el('rect',{x:-320,y:-86,width:640,height:172,rx:20,fill:mix(C.bg,C.red,0.16),stroke:C.red,'stroke-width':9},stamp);
+  el('rect',{x:-306,y:-72,width:612,height:144,rx:12,fill:'none',stroke:C.red,'stroke-width':2.5,opacity:.7},stamp);
+  cross(stamp,-236,0,62,C.red,15);
+  const stT=txt(stamp,'REJECTED',{x:-176,y:27,'font-size':76,'font-weight':800,fill:C.red,'letter-spacing':3});
+  const SX=1170, SY=CY0+360;
+
+  // --- feedback box
+  const fbG=el('g',{opacity:0});
+  card(fbG,X0,832,W0,96);
+  chevron(fbG,X0+44,880,24,C.acc,4.5);
+  const fText=txt(fbG,'',{x:X0+76,y:891,'font-size':30,fill:C.text,class:'mono'});
+  const fCur=el('rect',{x:X0+76,y:862,width:17,height:36,fill:C.acc},fbG);
+
+  rows.forEach(r=>{r.tw=r.tt.getComputedTextLength();});
+  // lens path: one stop per row, x drifts a touch so it reads as "reading"
+  const lensXY=i=>[X0+150+Math.min(rows[i].tw,420)*0.55+(i%2?40:-10), rows[i].y-12];
+
+  function render(t){
+    t=Math.min(t,T.end);
+    // prompt typing
+    const n0=clamp(Math.floor((t-T.type0)*T.cps0),0,PROMPT.length);
+    pText.textContent=PROMPT.slice(0,n0);
+    const typing0=t<T.type0+PROMPT.length/T.cps0+0.05;
+    set(pCur,{x:X0+76+n0*CW0+2,opacity:(t<T.out?(typing0?1:blink(t,T.type0)):0)});
+    const pdy=PDY*(1-easeIO(prog(t,T.slide,0.32)));
+    pg.setAttribute('transform',`translate(0,${pdy})`);
+    th.setAttribute('transform',`translate(0,${pdy})`);
+    // thinking
+    th.setAttribute('opacity',E(t,T.think0,0.2)*(1-prog(t,T.out-0.1,0.1)));
+    thDots.forEach((d,i)=>{const ph=Math.sin((t-T.think0)*7-i*0.9);d.setAttribute('opacity',0.35+0.65*clamp(ph*0.5+0.5));d.setAttribute('cy',CY0+52-4*clamp(ph));});
+    // output card pop
+    const op=E(t,T.out,0.34);
+    oc.setAttribute('opacity',op);
+    const sc=lerp(0.96,1,op);
+    oc.setAttribute('transform',`translate(${960*(1-sc)},${(CY0+CH/2)*(1-sc)}) scale(${sc})`);
+    // rows stream in
+    let last=-1;
+    rows.forEach((r,i)=>{
+      const s=T.rows0+i*T.rowGap, a=E(t,s,0.26);
+      if(t>=s)last=i;
+      r.g.setAttribute('opacity',a);
+      r.g.setAttribute('transform',`translate(${lerp(14,0,a)},0)`);
+      // flag: amber sweep + pill, gentle breathe afterwards
+      if(r.flag){
+        const sw=easeIO(prog(t,r.ft,0.24));
+        const br=t>r.ft+0.4?0.5+0.5*Math.sin((t-r.ft)*3.6):1;
+        r.sweep.setAttribute('width',(r.tw+24)*sw);
+        r.sweep.setAttribute('opacity',(0.22+0.08*br)*(t>=r.ft?1:0));
+        const fp=E(t,r.ft+0.04,0.3);
+        r.flag.setAttribute('opacity',fp*(0.78+0.22*br));
+        const fs=lerp(0.88,1,fp)+0.08*pulse(t,scanAt(i)+0.05,0.4);
+        r.flag.setAttribute('transform',`translate(${r.fx*(1-fs)},${(r.y-13)*(1-fs)}) scale(${fs})`);
+      }
+      // lens highlight on the row under it
+      const near=Math.max(0,1-Math.abs(lensRowPos(t)-i)*1.6)*lensOn(t)*(t<T.stamp?1:0);
+      r.hl.setAttribute('opacity',0.07*near);
+      r.tt.setAttribute('fill',mix(C.text,'#FFFFFF',near));
+    });
+    // output cursor (end of latest row while generating, then blinking at end of output)
+    if(last>=0 && t<T.flags[0]){
+      const r=rows[last];
+      const genDone=t>T.rows0+5*T.rowGap+0.25;
+      set(oCur,{x:X0+120+r.tw+10,y:r.y-30,opacity:genDone?blink(t,0.2)*0.9:1});
+    } else oCur.setAttribute('opacity',0);
+    // card dims under the stamp
+    const dimU=E(t,T.stamp,0.3);
+    ocInner.setAttribute('opacity',1-0.55*dimU);
+    ocRect.setAttribute('stroke',mix(C.border,C.red,0.6*dimU));
+    // lens
+    const lo=lensOn(t);
+    lens.setAttribute('opacity',lo);
+    let lx,ly;
+    if(t<T.lensLand){const u=E(t,T.lensIn,T.lensLand-T.lensIn);const p=lensXY(0);lx=lerp(p[0]+260,p[0],u);ly=lerp(p[1]+40,p[1],u);}
+    else{const rp=lensRowPos(t);const i0=Math.floor(rp),i1=Math.min(5,i0+1),f=rp-i0;const a=lensXY(i0),b=lensXY(i1);lx=lerp(a[0],b[0],f);ly=lerp(a[1],b[1],f);}
+    lens.setAttribute('transform',`translate(${lx},${ly}) scale(${lerp(0.9,1,E(t,T.lensIn,0.3))})`);
+    // stamp: accelerate in, hit at T.stamp, small settle
+    const sIn=easeIn(prog(t,T.stamp0,T.stamp-T.stamp0));
+    const settle=pulse(t,T.stamp,0.3);
+    const ss=t<T.stamp?lerp(1.7,1,sIn):1-0.035*settle;
+    stG.setAttribute('opacity',t<T.stamp0?0:clamp(sIn*2.2));
+    stG.setAttribute('transform',`translate(${SX},${SY}) rotate(-7)`);
+    stamp.setAttribute('transform',`scale(${ss})`);
+    const rp=prog(t,T.stamp,0.45);
+    ring.setAttribute('transform',`scale(${1+0.22*ease(rp)})`);
+    ring.setAttribute('opacity',t>=T.stamp?(1-rp)*0.7:0);
+    // feedback box + typing
+    const fa=E(t,T.fbIn,0.3);
+    fbG.setAttribute('opacity',fa);
+    fbG.setAttribute('transform',`translate(0,${lerp(14,0,fa)})`);
+    const n1=clamp(Math.floor((t-T.type1)*T.cps1),0,FB.length);
+    fText.textContent=FB.slice(0,n1);
+    const typing1=t<T.type1+FB.length/T.cps1+0.05;
+    const doneAt=T.type1+FB.length/T.cps1;
+    set(fCur,{x:X0+76+n1*CW1+2,opacity:t>=T.end-0.001?1:(typing1?1:blink(t,doneAt))});
+  }
+  function lensOn(t){return E(t,T.lensIn,0.28)*(1-prog(t,T.lensOut,0.2));}
+  function lensRowPos(t){ // fractional row index under the lens
+    const S=T.scan; if(t<=S[0])return 0;
+    for(let i=0;i<S.length-1;i++){ if(t<S[i+1]){ const hold=0.12; const u=easeIO(clamp((t-S[i]-hold)/(S[i+1]-S[i]-hold))); return i+u; } }
+    return S.length-1;
+  }
+  function scanAt(i){return T.scan[i];}
+  return {render,dur:T.end+1.0};
+}
+
+// ======================================================================
+// Clip 2: yes_spam  (yes-yes-yes -> auto-approved 4->23 -> thinking/learning drain -> progress stalls)
+// ======================================================================
+function sceneYes(){
+  const fast=[];for(let k=0;k<19;k++)fast.push(2.60+0.76*Math.pow(k/18,0.7));
+  const T={press:[0.50,0.78,1.00,1.30].concat(fast), sd:[0.18,0.15,0.12,0.10], ctr:2.46,
+    think:3.26, learn:4.14, dDur:0.8, prog0:4.92, progDur:1.3, progMax:31, stall:6.30, end:6.6};
+  const NP=T.press.length; // 23 presses; block NP (24th) is left waiting
+  // terminal window
+  const TX=110, TY=120, TW=1040, TH=840;
+  const term=el('g',{});
+  card(term,TX,TY,TW,TH,{fill:'#121215'});
+  el('path',{d:`M${TX} ${TY+64} V${TY+16} Q${TX} ${TY} ${TX+16} ${TY} H${TX+TW-16} Q${TX+TW} ${TY} ${TX+TW} ${TY+16} V${TY+64} Z`,fill:C.card},term);
+  el('line',{x1:TX,y1:TY+64,x2:TX+TW,y2:TY+64,stroke:C.border,'stroke-width':1.5},term);
+  [0,1,2].forEach(i=>el('circle',{cx:TX+34+i*26,cy:TY+32,r:8,fill:C.edge},term));
+  txt(term,'claude',{x:TX+TW/2-14,y:TY+42,'text-anchor':'end','font-size':28,fill:C.sec,class:'mono'});
+  el('line',{x1:TX+TW/2-2,y1:TY+33,x2:TX+TW/2+26,y2:TY+33,stroke:C.sec,'stroke-width':2.2});
+  txt(term,'terminal',{x:TX+TW/2+40,y:TY+42,'font-size':28,fill:C.sec,class:'mono'});
+  const clipId='termclip';
+  const cp=el('clipPath',{id:clipId},defs); el('rect',{x:TX,y:TY+70,width:TW,height:TH-74},cp);
+  const content=el('g',{'clip-path':`url(#${clipId})`},term);
+  // fade the top of the scroll area
+  const fadeG=el('linearGradient',{id:'topfade',x1:0,y1:0,x2:0,y2:1},defs);
+  el('stop',{offset:0,'stop-color':'#121215','stop-opacity':1},fadeG);el('stop',{offset:1,'stop-color':'#121215','stop-opacity':0},fadeG);
+  el('rect',{x:TX+2,y:TY+66,width:TW-4,height:130,fill:'url(#topfade)'},term);
+
+  const LH=46, FS=30, LX=TX+44, BOTTOM=TY+TH-40;
+  const PH=3*LH+26, LOGH=LH;
+  const FILES=['src/budget.ts','src/chart.ts','api/routes.ts','src/utils.ts','src/app.ts','tests/budget.test.ts','src/db.ts','styles/main.css',
+    'src/auth.ts','src/export.ts','src/charts/pie.ts','api/users.ts','src/config.ts','src/forms.ts','tests/chart.test.ts','src/hooks.ts',
+    'src/layout.ts','api/export.ts','src/theme.ts','src/report.ts','src/state.ts','src/table.ts','src/index.ts','src/api.ts'];
+  const HIST=['Read data/expenses.csv','Read src/budget.ts','Created src/chart.ts','Ran tests (12 passed)','Edited src/app.ts','Read api/routes.ts',
+    'Edited styles/main.css','Created tests/chart.test.ts','Ran tests (14 passed)','Read src/utils.ts','Edited src/db.ts','Read README.md'];
+  const r=(i)=>((i*7919)%97)/97;
+  function logLine(parent,s,y){
+    const g=el('g',{},parent);
+    tick(g,LX+10,y-10,20,C.green,3.6);
+    txt(g,s,{x:LX+40,y,'font-size':FS,fill:C.sec,class:'mono'});
+    return g;
+  }
+  const hist=HIST.map(s=>({g:logLine(content,s,LH-14)}));
+  const blocks=[];
+  for(let i=0;i<=NP;i++){
+    const bcid='bclip'+i; const bcp=el('clipPath',{id:bcid},defs); const bclip=el('rect',{x:TX,y:0,width:TW,height:PH},bcp);
+    const g=el('g',{'clip-path':`url(#${bcid})`},content);
+    const f=FILES[i%FILES.length];
+    const plus=2+Math.floor(r(i+3)*28), minus=Math.floor(r(i+11)*9);
+    const pr=el('g',{},g); // prompt view
+    el('circle',{cx:LX+10,cy:LH-24,r:8,fill:C.acc},pr);
+    const l1=txt(pr,'Edit ',{x:LX+40,y:LH-14,'font-size':FS,fill:C.text,class:'mono','font-weight':500});
+    const fl=txt(pr,f,{x:LX+40+5*18,y:LH-14,'font-size':FS,fill:C.text,class:'mono'});
+    const ds=txt(pr,`+${plus} -${minus}`,{x:LX+40+(5+f.length+2)*18,y:LH-14,'font-size':FS,fill:C.green,class:'mono'});
+    txt(pr,'Apply this change?',{x:LX+40,y:2*LH-14,'font-size':FS,fill:C.text,class:'mono'});
+    const yesBox=el('rect',{x:LX+30,y:2*LH+4,width:128,height:40,rx:8,fill:C.acc,opacity:0.2},pr);
+    const chev=chevron(pr,LX+50,3*LH-24,18,C.acc,3.6);
+    const yes=txt(pr,'Yes',{x:LX+72,y:3*LH-14,'font-size':FS,fill:C.text,class:'mono','font-weight':500});
+    txt(pr,'No',{x:LX+210,y:3*LH-14,'font-size':FS,fill:C.sec,class:'mono'});
+    const cur=el('rect',{x:LX+72+3*18+8,y:2*LH+8,width:15,height:32,fill:C.acc,opacity:0},pr);
+    const lg=logLine(g,'Edited '+f,LH-14); // collapsed view
+    blocks.push({g,pr,lg,yesBox,yes,chev,cur,ds,minus,bclip});
+  }
+  // the minus count gets a red tint: split "+a -b" into two spans
+  blocks.forEach(b=>{const s=b.ds.textContent;const k=s.indexOf(' ');b.ds.textContent='';
+    const a=el('tspan',{},b.ds);a.textContent=s.slice(0,k+1);const m=el('tspan',{fill:C.red},b.ds);m.textContent=s.slice(k+1);});
+
+  // enter keycap (⏎ drawn as SVG)
+  const KX=TX+TW-110, KY=TY+TH-122;
+  const key=el('g',{},term);
+  const keyBase=el('rect',{x:-2,y:6,width:84,height:76,rx:14,fill:'#0B0B0D'},key);
+  const keyTop=el('g',{},key);
+  const keyFace=el('rect',{x:0,y:0,width:80,height:72,rx:12,fill:C.row,stroke:C.edge,'stroke-width':2},keyTop);
+  const keyGlyph=el('path',{d:'M56 20 V40 H24 M34 30 L23 40 L34 50',fill:'none',stroke:C.sec,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'},keyTop);
+  key.setAttribute('transform',`translate(${KX},${KY})`);
+
+  // right column
+  const RX=1250, RW=560;
+  // counter
+  const ctrG=el('g',{opacity:0});
+  card(ctrG,RX,120,RW,250);
+  const ctrGlow=el('circle',{cx:RX+RW/2,cy:272,r:170,fill:'url(#glow)',opacity:0},ctrG);
+  txt(ctrG,'auto-approved',{x:RX+RW/2,y:184,'text-anchor':'middle','font-size':34,'font-weight':600,fill:C.sec,class:'mono'});
+  const ctrNum=txt(ctrG,'4',{x:RX+RW/2,y:320,'text-anchor':'middle','font-size':128,'font-weight':800,fill:C.acc,class:'tnum'});
+  // meters
+  const mG=el('g',{});
+  card(mG,RX,410,RW,290);
+  const BX=RX+44, BW=RW-88;
+  function meter(y,label,color){
+    const lab=txt(mG,label,{x:BX,y,'font-size':36,'font-weight':600,fill:C.text});
+    const val=txt(mG,'100%',{x:BX+BW,y,'text-anchor':'end','font-size':32,'font-weight':500,fill:C.sec,class:'mono'});
+    const glow=el('rect',{x:BX-4,y:y+20,width:BW+8,height:36,rx:18,fill:C.red,opacity:0,filter:'url(#blur8)'},mG);
+    const track=el('rect',{x:BX,y:y+24,width:BW,height:28,rx:14,fill:C.row,stroke:C.border,'stroke-width':1.5},mG);
+    const fill=el('rect',{x:BX,y:y+24,width:BW,height:28,rx:14,fill:color},mG);
+    const cid='mclip'+y; const mc=el('clipPath',{id:cid},defs); el('rect',{x:BX,y:y+24,width:BW,height:28,rx:14},mc);
+    const sheen=el('rect',{x:BX,y:y+24,width:140,height:28,fill:'url(#sheen)','clip-path':`url(#${cid})`},mG);
+    return {lab,val,glow,track,fill,color,sheen};
+  }
+  const sg=el('linearGradient',{id:'sheen',x1:0,y1:0,x2:1,y2:0},defs);
+  el('stop',{offset:0,'stop-color':'#FFFFFF','stop-opacity':0},sg);el('stop',{offset:.5,'stop-color':'#FFFFFF','stop-opacity':.45},sg);el('stop',{offset:1,'stop-color':'#FFFFFF','stop-opacity':0},sg);
+  const mThink=meter(480,'Thinking',C.blue), mLearn=meter(604,'Learning',C.green);
+  // progress
+  const pG=el('g',{});
+  card(pG,RX,740,RW,220);
+  const pLab=txt(pG,'Progress',{x:BX,y:812,'font-size':36,'font-weight':600,fill:C.text});
+  const pVal=txt(pG,'0%',{x:BX+BW,y:812,'text-anchor':'end','font-size':32,'font-weight':500,fill:C.sec,class:'mono'});
+  el('rect',{x:BX,y:840,width:BW,height:28,rx:14,fill:C.row,stroke:C.border,'stroke-width':1.5},pG);
+  const pFill=el('rect',{x:BX,y:840,width:0,height:28,rx:14,fill:C.acc},pG);
+  const pEdge=el('rect',{x:BX,y:836,width:6,height:36,rx:3,fill:C.text,opacity:0},pG);
+  const stall=el('g',{opacity:0},pG);
+  const stW=150;
+  el('rect',{x:-stW/2,y:-23,width:stW,height:46,rx:23,fill:mix(C.card,C.red,0.18),stroke:C.red,'stroke-width':2},stall);
+  txt(stall,'Stalled',{x:0,y:10,'text-anchor':'middle','font-size':28,'font-weight':600,fill:C.red});
+  const STX=BX+BW-stW/2, STY=914;
+  pVal.setAttribute('opacity',1);
+
+  function pressCount(t){let n=0;for(const p of T.press)if(t>=p)n++;return n;}
+  function render(t){
+    t=Math.min(t,T.end);
+    // --- terminal blocks (bottom-anchored stack)
+    let y=BOTTOM;
+    const H=[];
+    for(let i=NP;i>=0;i--){
+      const b=blocks[i];
+      const pPrev=i>0?T.press[i-1]:-1;
+      const sdPrev=i>0?(T.sd[i-1]??0.07):0.1;
+      const appear=i===0?1:(t<pPrev?0:E(t,pPrev+(i-1<4?0.06:0),sdPrev));
+      const pMe=i<NP?T.press[i]:1e9;
+      const sdMe=T.sd[i]??0.07;
+      const col=t<pMe?0:E(t,pMe+(i<4?0.06:0),sdMe);
+      const h=appear*lerp(PH,LOGH,col);
+      y-=h;
+      b.g.setAttribute('transform',`translate(0,${y})`);
+      b.bclip.setAttribute('height',Math.max(0,h));
+      b.g.setAttribute('opacity',appear>0?Math.min(1,appear*1.4):0);
+      b.pr.setAttribute('opacity',1-clamp(col*2.5));
+      b.lg.setAttribute('opacity',clamp(col*2.5-0.6));
+      // Yes flash on its press
+      const fl=i<NP?(i<4?pulse(t,pMe-0.05,0.32):pulse(t,pMe-0.02,0.12)):0;
+      const wait=(appear>=1&&t<pMe&&i>=4)?0.5+0.5*Math.sin((t-pPrev)*5):0;
+      b.yesBox.setAttribute('opacity',0.2+0.14*wait+0.8*fl);
+      b.yes.setAttribute('fill',mix(C.text,'#0E0E10',fl));
+      b.chev.setAttribute('stroke',mix(C.acc,'#FFFFFF',fl*0.6));
+      const waiting=appear>=1&&t<pMe;
+      b.cur.setAttribute('opacity',waiting&&i>=1?blink(t,pPrev):0);
+    }
+    for(let j=hist.length-1;j>=0;j--){y-=LOGH;hist[j].g.setAttribute('transform',`translate(0,${y})`);}
+    // --- keycap
+    let kp=0;for(const p of T.press)kp=Math.max(kp,pulse(t,p-0.033,0.2));
+    const idle=0.5+0.5*Math.sin(t*3.2);
+    keyTop.setAttribute('transform',`translate(0,${5*kp})`);
+    keyFace.setAttribute('fill',mix(C.row,C.acc,kp*0.85));
+    keyFace.setAttribute('stroke',mix(C.edge,C.acc,0.25+0.25*idle+0.5*kp));
+    keyGlyph.setAttribute('stroke',mix(C.sec,'#FFFFFF',kp));
+    // --- counter
+    const ca=E(t,T.ctr,0.3);
+    ctrG.setAttribute('opacity',ca);
+    const cs=lerp(0.92,1,ca);
+    const n=Math.max(4,pressCount(t));
+    ctrNum.textContent=String(n);
+    let cp=0;for(let k=4;k<NP;k++)cp=Math.max(cp,pulse(t,T.press[k],0.16));
+    const ns=1+0.07*cp;
+    ctrNum.setAttribute('transform',`translate(${(RX+RW/2)*(1-ns)},${280*(1-ns)}) scale(${ns})`);
+    ctrG.setAttribute('transform',`translate(${(RX+RW/2)*(1-cs)},${245*(1-cs)}) scale(${cs})`);
+    const after=t>T.press[NP-1]+0.1?0.55+0.45*Math.sin((t-T.press[NP-1])*3):1;
+    ctrGlow.setAttribute('opacity',0.55*E(t,T.press[4],0.4)*after);
+    // --- meters
+    function drainMeter(m,t0){
+      const d=drain(prog(t,t0,T.dDur));
+      const v=1-d;
+      m.fill.setAttribute('width',Math.max(0,(BW)*v));
+      m.fill.setAttribute('opacity',v>0.01?1:0);
+      m.fill.setAttribute('fill',mix(m.color,C.softRed,clamp(d*1.6)));
+      m.val.textContent=Math.round(v*100)+'%';
+      m.val.setAttribute('fill',mix(C.sec,C.softRed,d));
+      m.lab.setAttribute('fill',mix(C.text,C.softRed,clamp((d-0.6)*2.5)));
+      const sp=((t*0.75+(t0>4?0.5:0))%1.3)/1.3;
+      m.sheen.setAttribute('x',BX-140+sp*(BW+280));
+      m.sheen.setAttribute('opacity',1-prog(t,t0-0.15,0.15));
+      const empty=prog(t,t0+T.dDur-0.1,0.3);
+      m.track.setAttribute('stroke',mix(C.border,C.softRed,0.7*empty));
+      m.glow.setAttribute('opacity',empty*(0.10+0.07*Math.sin((t-t0)*3.4)));
+    }
+    drainMeter(mThink,T.think); drainMeter(mLearn,T.learn);
+    // --- progress: crawls, decelerates, stalls
+    const pv=T.progMax*progEase(prog(t,T.prog0,T.progDur));
+    pFill.setAttribute('width',BW*pv/100);
+    const st=E(t,T.stall-0.06,0.3);
+    pFill.setAttribute('fill',mix(C.acc,'#7A5A55',st));
+    pVal.textContent=Math.round(pv)+'%';
+    pVal.setAttribute('fill',mix(C.sec,C.softRed,st));
+    const edgeOn=t>T.prog0+0.05;
+    pEdge.setAttribute('x',BX+BW*pv/100-3);
+    pEdge.setAttribute('opacity',edgeOn?(t<T.stall?0.7:0.25+0.55*(Math.sin((t-T.stall)*14)>0?1:0)):0);
+    stall.setAttribute('opacity',st);
+    const ss=lerp(0.9,1,st);
+    stall.setAttribute('transform',`translate(${STX},${STY}) scale(${ss})`);
+  }
+  return {render,dur:T.end+1.0};
+}
+
+let S=null;
+window.ready=(async()=>{
+  await Promise.all(['400','500','600','700','800'].map(w=>document.fonts.load(`${w} 20px Inter`)).concat([document.fonts.load('400 20px JBM'),document.fonts.load('500 20px JBM')]));
+  await document.fonts.ready;
+  S = SCENE==='yes'?sceneYes():sceneReject();
+  window.render=S.render;
+  window.DURATION=S.dur;
+  S.render(0);
+  return true;
+})();
+</script>
+</body>
+</html>

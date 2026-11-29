@@ -1,6 +1,8 @@
-# Has OpenAI Solved Maths?
+# Has OpenAI Solved Math?
 
-▶️ Video coming soon on [the channel](https://www.youtube.com/@aleksgornik).
+[![Has OpenAI Solved Math?](https://i.ytimg.com/vi/cgELs8wQLdQ/maxresdefault.jpg)](https://www.youtube.com/watch?v=cgELs8wQLdQ)
+
+▶️ **Watch:** https://www.youtube.com/watch?v=cgELs8wQLdQ
 
 OpenAI's maths repo in numbers, a real lattice-Boltzmann Navier–Stokes flow, Fourier/FFT, Lean as a compiler for maths, paper-vs-Lean mismatch, rendered LaTeX and far-fetched theory slides.
 

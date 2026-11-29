@@ -1,0 +1,521 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(fonts/Inter-Regular.woff2)}
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/Inter-Medium.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(fonts/Inter-SemiBold.woff2)}
+@font-face{font-family:Inter;font-weight:700;src:url(fonts/Inter-Bold.woff2)}
+@font-face{font-family:Inter;font-weight:800;src:url(fonts/Inter-ExtraBold.woff2)}
+@font-face{font-family:JBM;font-weight:400;src:url(fonts/JetBrainsMono-Regular.woff2)}
+@font-face{font-family:JBM;font-weight:500;src:url(fonts/JetBrainsMono-Medium.woff2)}
+html,body{margin:0;padding:0;overflow:hidden;background:#0E0E10}
+#stage{position:relative;background-color:#0E0E10;
+  background-image:radial-gradient(circle,#23232A 1.2px,transparent 1.5px);background-size:24px 24px;background-position:12px 12px}
+svg{display:block}
+text{font-family:Inter}
+.tnum{font-variant-numeric:tabular-nums}
+.mono{font-family:JBM}
+</style>
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script>
+// ---------- params ----------
+const Q = new URLSearchParams(location.search);
+const W = +(Q.get('w')||1920), H = +(Q.get('h')||1080);
+const SCENE = Q.get('scene')||'void';
+const stage = document.getElementById('stage');
+stage.style.width = W+'px'; stage.style.height = H+'px';
+const svg = document.getElementById('svg');
+svg.setAttribute('width',W); svg.setAttribute('height',H); svg.setAttribute('viewBox','0 0 1920 1080');
+
+const C = {bg:'#0E0E10',card:'#16161A',border:'#2A2A30',text:'#F5F5F7',sec:'#A1A1AA',
+  acc:'#D97757',blue:'#4DA3FF',green:'#3DDC97',red:'#FF5A4E',amber:'#F5B800',row:'#1C1C21',edge:'#3A3A44',dim:'#5A5A64'};
+
+// ---------- helpers ----------
+const NS='http://www.w3.org/2000/svg';
+function el(tag, attrs={}, parent=svg){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e;}
+function txt(parent, s, attrs){const e=el('text',attrs,parent);e.textContent=s;return e;}
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+function bez(x1,y1,x2,y2){return function(x){if(x<=0)return 0;if(x>=1)return 1;let t=x;for(let i=0;i<14;i++){const cx=3*x1*t*(1-t)**2+3*x2*t*t*(1-t)+t**3-x;const dx=3*x1*(1-t)**2+6*(x2-x1)*t*(1-t)+3*(1-x2)*t*t;if(Math.abs(dx)<1e-6)break;t-=cx/dx;t=clamp(t);}return 3*y1*t*(1-t)**2+3*y2*t*t*(1-t)+t**3;}}
+const ease=bez(.2,.8,.2,1);
+const easeIO=bez(.65,0,.35,1);
+const easeIn=bez(.5,0,.9,.4);
+const prog=(t,s,d)=>clamp((t-s)/d);
+const E=(t,s,d)=>ease(prog(t,s,d));
+function mix(hexA,hexB,u){u=clamp(u);const a=parseInt(hexA.slice(1),16),b=parseInt(hexB.slice(1),16);const r=Math.round(lerp(a>>16,b>>16,u)),g=Math.round(lerp((a>>8)&255,(b>>8)&255,u)),bl=Math.round(lerp(a&255,b&255,u));return '#'+((1<<24)+(r<<16)+(g<<8)+bl).toString(16).slice(1);}
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+// one-shot pulse envelope: 0 before s, rises fast, decays over d
+const pulse=(t,s,d)=>{const p=(t-s)/d;if(p<0||p>1)return 0;return p<1/6?Math.sin(p*3*Math.PI):(1-(p-1/6)/(5/6))**1.5;};
+
+// ---------- defs ----------
+const defs=el('defs');
+defs.innerHTML=`
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="20" stdDeviation="30" flood-color="#000" flood-opacity=".55"/></filter>
+<filter id="shadowS" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<radialGradient id="glow"><stop offset="0" stop-color="${C.acc}" stop-opacity=".5"/><stop offset=".45" stop-color="${C.acc}" stop-opacity=".16"/><stop offset="1" stop-color="${C.acc}" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig" cx="50%" cy="50%" r="75%"><stop offset=".35" stop-color="#08080A" stop-opacity="0"/><stop offset="1" stop-color="#08080A" stop-opacity=".9"/></radialGradient>
+<radialGradient id="fog"><stop offset="0" stop-color="#2A2A30" stop-opacity=".55"/><stop offset=".6" stop-color="#1E1E23" stop-opacity=".25"/><stop offset="1" stop-color="#16161A" stop-opacity="0"/></radialGradient>
+`;
+let uid=0;
+
+// ---------- shared pieces ----------
+function card(parent,x,y,w,h,attrs={}){
+  return el('rect',Object.assign({x,y,width:w,height:h,rx:16,fill:C.card,stroke:C.border,'stroke-width':1.5,filter:'url(#shadow)'},attrs),parent);
+}
+// Generic person glyph in a circle; setColor(c, fillMix) recolours.
+function person(parent, r){
+  const g=el('g',{},parent);
+  const halo=el('circle',{r:r*1.5,fill:'url(#glow)',opacity:0},g);
+  const disc=el('circle',{r,fill:C.row,'stroke-width':Math.max(3,r*0.05)},g);
+  const id='pc'+(uid++);
+  const cp=el('clipPath',{id},defs); el('circle',{r:r*0.95},cp);
+  const inner=el('g',{'clip-path':`url(#${id})`},g);
+  const sh=el('ellipse',{cx:0,cy:r*0.9,rx:r*0.64,ry:r*0.55},inner);
+  const hd=el('circle',{cx:0,cy:-r*0.15,r:r*0.3},g);
+  return {g,halo,setColor(c,u){disc.setAttribute('stroke',c);disc.setAttribute('fill',mix(C.row,c,0.16*u+0.04));sh.setAttribute('fill',c);hd.setAttribute('fill',c);}};
+}
+// Robot chip card
+function chip(parent,label){
+  const g=el('g',{},parent);
+  const s=184;
+  const glowC=el('circle',{r:150,fill:'url(#glow)',opacity:0},g);
+  const body=card(g,-s/2,-s/2,s,s);
+  const ring=el('rect',{x:-s/2,y:-s/2,width:s,height:s,rx:16,fill:'none',stroke:C.acc,'stroke-width':3,opacity:0},g);
+  // robot head
+  const rb=el('g',{transform:'translate(0,8)'},g);
+  el('line',{x1:0,y1:-46,x2:0,y2:-64,stroke:C.acc,'stroke-width':4,'stroke-linecap':'round'},rb);
+  const ant=el('circle',{cx:0,cy:-68,r:7,fill:C.acc},rb);
+  el('rect',{x:-54,y:-46,width:108,height:82,rx:22,fill:mix(C.card,C.acc,0.14),stroke:C.acc,'stroke-width':4},rb);
+  el('rect',{x:-64,y:-16,width:10,height:24,rx:4,fill:C.acc},rb);
+  el('rect',{x:54,y:-16,width:10,height:24,rx:4,fill:C.acc},rb);
+  const eyes=[el('rect',{x:-30,y:-20,width:16,height:22,rx:7,fill:C.text},rb),el('rect',{x:14,y:-20,width:16,height:22,rx:7,fill:C.text},rb)];
+  el('path',{d:'M-18 18 Q0 26 18 18',fill:'none',stroke:C.acc,'stroke-width':4,'stroke-linecap':'round'},rb);
+  const tag=txt(g,'AI',{x:-s/2+16,y:-s/2+30,'font-size':20,'font-weight':500,fill:C.sec,class:'mono'});
+  const lab=txt(g,label,{x:0,y:s/2+52,'text-anchor':'middle','font-size':32,'font-weight':600,fill:C.text});
+  return {g,ring,glowC,eyes,ant,lab,
+    setBlink(open){for(const e of eyes){const h=22*open+3*(1-open);e.setAttribute('height',h);e.setAttribute('y',-20+(22-h)/2);}}};
+}
+function blinkAt(t,offset){ // returns eye openness 0..1, blink every ~2.6s
+  const p=((t+offset)%2.6)/2.6; const b=p>0.94?Math.sin((p-0.94)/0.06*Math.PI):0; return 1-b;
+}
+function bubbleEl(parent){
+  const g=el('g',{opacity:0},parent);
+  el('rect',{x:-36,y:-26,width:72,height:52,rx:12,fill:mix(C.card,C.acc,0.22),stroke:C.acc,'stroke-width':2.5,filter:'url(#shadowS)'},g);
+  el('rect',{x:-22,y:-13,width:44,height:5,rx:2.5,fill:C.text,opacity:.85},g);
+  el('rect',{x:-22,y:-2,width:34,height:5,rx:2.5,fill:C.text,opacity:.6},g);
+  el('rect',{x:-22,y:9,width:40,height:5,rx:2.5,fill:C.text,opacity:.6},g);
+  return g;
+}
+function qpt(p0,p1,p2,u){return [(1-u)**2*p0[0]+2*u*(1-u)*p1[0]+u*u*p2[0],(1-u)**2*p0[1]+2*u*(1-u)*p1[1]+u*u*p2[1]];}
+function qpath(p0,p1,p2,u0,u1,n=40){let d='';for(let i=0;i<=n;i++){const u=lerp(u0,u1,i/n);const p=qpt(p0,p1,p2,u);d+=(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1);}return d;}
+
+// ======================================================================
+// Scene A: applications into the void (long + short)
+// ======================================================================
+function sceneVoid(short){
+  const T = short
+    ? {cv:0.0, tiles:0.02, ctr:0.05, s0:0.35, s1:3.0, fly:0.42, hl:[], pulse:[3.6,4.0], status:3.75, void0:4.0, void1:5.0, end:5.0, slowPulse:4.6}
+    : {cv:0.0, tiles:0.3, ctr:0.8, s0:1.5, s1:7.5, fly:0.6, hl:[[0,5.0],[3,5.7],[2,6.8]], pulse:[8.0,8.5], status:8.2, void0:9.0, void1:10.3, end:13.0, slowPulse:9.4};
+  const N=47;
+  const CX=960, CY=600;
+  const TW=340, TH=150;
+  const TILES=[
+    {label:'Job board',   icon:'brief', x:345, y:400},
+    {label:'Careers page',icon:'build', x:345, y:600},
+    {label:'DMs',         icon:'chat',  x:345, y:800},
+    {label:'Job site',    icon:'search',x:1575,y:400},
+    {label:'Company site',icon:'window',x:1575,y:600},
+    {label:'Email',       icon:'mail',  x:1575,y:800},
+  ];
+  const ICON={
+    brief:'M-16 -6h32v20h-32z M-7 -6v-6h14v6 M-16 3h32',
+    build:'M-14 16v-28h18v28 M4 -2h12v18 M-9 -6h3 M-1 -6h3 M-9 2h3 M-1 2h3 M-9 10h3 M-1 10h3 M-18 16h36',
+    chat:'M-16 -12h32v20h-16l-9 8v-8h-7z M-9 -2h3 M-1.5 -2h3 M6 -2h3',
+    search:'M-4 -4 m-10 0 a10 10 0 1 0 20 0 a10 10 0 1 0 -20 0 M3.5 3.5 L14 14',
+    window:'M-16 -13h32v26h-32z M-16 -5h32 M-11 -9h2 M-6 -9h2',
+    mail:'M-16 -11h32v22h-32z M-16 -11 L0 2 L16 -11',
+  };
+  const r=rng(7);
+  // send schedule (accelerating), tile assignment
+  const sends=[];
+  for(let i=0;i<N;i++){
+    const u=i/(N-1);
+    const t0=T.s0+(T.s1-T.s0)*Math.pow(u,0.7);
+    let k=Math.floor(r()*6);
+    for(const [ti,ht] of T.hl){ if(t0>=ht-0.05 && t0<ht+0.45 && r()<0.8) k=ti; }
+    const tile=TILES[k];
+    const side=tile.x<CX?-1:1;
+    const p0=[CX+side*120, CY-60+r()*140];
+    const p2=[tile.x-TW/2+58+(r()-0.5)*16, tile.y+(r()-0.5)*16];
+    const p1=[(p0[0]+p2[0])/2, Math.min(p0[1],p2[1])-90-r()*110];
+    sends.push({t0,k,p0,p1,p2,rot:(r()-0.5)*16});
+  }
+
+  const fogL=el('g');
+  const tilesL=el('g');
+  const ghostL=el('g');
+  const cvL=el('g');
+  const envL=el('g');
+  const vig=el('rect',{x:0,y:0,width:1920,height:1080,fill:'url(#vig)',opacity:0});
+  const ctrL=el('g');
+
+  const fog=el('ellipse',{cx:960,cy:600,rx:1100,ry:560,fill:'url(#fog)',opacity:0},fogL);
+
+  // tiles
+  const tiles=TILES.map((tl,i)=>{
+    const fid='tf'+i;
+    const f=el('filter',{id:fid,x:'-30%',y:'-40%',width:'160%',height:'180%'},defs);
+    const cm=el('feColorMatrix',{type:'saturate',values:1},f);
+    const gb=el('feGaussianBlur',{stdDeviation:0},f);
+    const outer=el('g',{filter:`url(#${fid})`},tilesL);
+    const g=el('g',{},outer);
+    const bg=card(g,-TW/2,-TH/2,TW,TH);
+    const hl=el('rect',{x:-TW/2,y:-TH/2,width:TW,height:TH,rx:16,fill:'none',stroke:C.acc,'stroke-width':3,opacity:0},g);
+    const ib=el('rect',{x:-TW/2+22,y:-36,width:72,height:72,rx:16,fill:C.row,stroke:C.border,'stroke-width':1.5},g);
+    const ic=el('path',{d:ICON[tl.icon],transform:`translate(${-TW/2+58},0) scale(1.15)`,fill:'none',stroke:C.sec,'stroke-width':2.6,'stroke-linejoin':'round','stroke-linecap':'round'},g);
+    const lab=txt(g,tl.label,{x:-TW/2+116,y:-8,'font-size':30,'font-weight':600,fill:C.text});
+    const st=txt(g,'',{x:-TW/2+116,y:32,'font-size':24,'font-weight':500,fill:C.sec,class:'tnum'});
+    return {...tl,outer,g,cm,gb,hl,ic,lab,st};
+  });
+
+  // ghosts (grey envelopes drifting into the void)
+  const ghosts=[];
+  const rg=rng(31);
+  const G=short?36:66;
+  for(let i=0;i<G;i++){
+    const k=i%6, tl=TILES[k];
+    const spawn=T.void0+ (short? rg()*0.9 : Math.pow(rg(),1.25)*(T.end-0.6-T.void0));
+    const ang=Math.atan2(tl.y-CY,tl.x-CX)+(rg()-0.5)*1.6;
+    const sp=(short?95:60)+rg()*60;
+    const g=el('g',{opacity:0},ghostL);
+    el('rect',{x:-22,y:-15,width:44,height:30,rx:5,fill:'#1A1A1F',stroke:'#4A4A54','stroke-width':2},g);
+    el('path',{d:'M-22 -15 L0 3 L22 -15',fill:'none',stroke:'#4A4A54','stroke-width':2},g);
+    ghosts.push({g,spawn,x0:tl.x+(rg()-0.5)*TW*0.7,y0:tl.y+(rg()-0.5)*TH*0.5,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp*0.7-25,rot0:(rg()-0.5)*30,vr:(rg()-0.5)*40,life:(short?1.6:2.6)+rg()*1.2,sc:0.8+rg()*0.5});
+  }
+
+  // CV card
+  const cvG=el('g',{},cvL);
+  const cvGlow=el('circle',{r:300,fill:'url(#glow)',opacity:0},cvG);
+  const CW=330, CH=390;
+  card(cvG,-CW/2,-CH/2,CW,CH);
+  el('rect',{x:-CW/2,y:-CH/2,width:CW,height:8,rx:4,fill:C.acc},cvG);
+  const av=person(cvG,34); av.g.setAttribute('transform',`translate(${-CW/2+64},${-CH/2+76})`); av.setColor(C.acc,1);
+  txt(cvG,'Your CV',{x:-CW/2+114,y:-CH/2+72,'font-size':36,'font-weight':800,fill:C.text});
+  txt(cvG,'Engineer · Graduate',{x:-CW/2+114,y:-CH/2+102,'font-size':19,'font-weight':500,fill:C.sec});
+  const bars=[[0.86,'#2E2E36'],[0.7,'#2E2E36'],[0.78,'#2E2E36'],[0,null],[0.5,C.acc],[0.82,'#2E2E36'],[0.64,'#2E2E36'],[0.74,'#2E2E36'],[0.58,'#2E2E36']];
+  bars.forEach(([w,c],i)=>{ if(!c) return; el('rect',{x:-CW/2+30,y:-CH/2+150+i*24,width:(CW-60)*w,height:c===C.acc?10:9,rx:4.5,fill:c,opacity:c===C.acc?0.9:1},cvG); });
+
+  // envelopes
+  const envs=sends.map(()=>{
+    const g=el('g',{opacity:0},envL);
+    el('rect',{x:-26,y:-18,width:52,height:36,rx:6,fill:mix(C.card,C.acc,0.2),stroke:C.acc,'stroke-width':2.5},g);
+    el('path',{d:'M-26 -18 L0 4 L26 -18',fill:'none',stroke:C.acc,'stroke-width':2.5,'stroke-linejoin':'round'},g);
+    return g;
+  });
+
+  // counters
+  function counter(x,label,w){
+    const g=el('g',{transform:`translate(${x},64)`},ctrL);
+    const glowR=el('rect',{x:-30,y:-30,width:w+60,height:190,rx:40,fill:C.acc,filter:'url(#soft)',opacity:0},g);
+    card(g,0,0,w,130);
+    const ring=el('rect',{x:0,y:0,width:w,height:130,rx:16,fill:'none',stroke:C.acc,'stroke-width':3,opacity:0},g);
+    const exp=el('rect',{x:0,y:0,width:w,height:130,rx:16,fill:'none',stroke:C.acc,'stroke-width':3,opacity:0},g);
+    const dot=el('circle',{cx:26,cy:36,r:6,fill:C.sec},g);
+    txt(g,label,{x:42,y:44,'font-size':24,'font-weight':500,fill:C.sec});
+    const num=txt(g,'0',{x:24,y:108,'font-size':58,'font-weight':800,fill:C.text,class:'tnum'});
+    return {g,ring,exp,num,dot,glowR,w};
+  }
+  const cSent=counter(1290,'Applications sent',280);
+  const cRep=counter(1590,'Replies',236);
+  cSent.dot.setAttribute('fill',C.acc);
+
+  function render(t){
+    t=Math.min(t,T.end);
+    // CV in
+    const cvp=E(t,T.cv,0.35);
+    const vp=E(t,T.void0,T.void1-T.void0);
+    let sendGlow=0;
+    for(const s of sends) sendGlow=Math.max(sendGlow,pulse(t,s.t0,0.35));
+    cvG.setAttribute('transform',`translate(${CX},${CY}) scale(${lerp(0.92,1,cvp)})`);
+    cvG.setAttribute('opacity',cvp*lerp(1,0.55,vp));
+    cvGlow.setAttribute('opacity',0.35*sendGlow*(1-vp));
+
+    // counters
+    const cp=E(t,T.ctr,0.35);
+    ctrL.setAttribute('opacity',cp);
+    ctrL.setAttribute('transform',`translate(0,${lerp(-14,0,cp)})`);
+    let sent=0,last=-9; for(const s of sends){ if(t>=s.t0){sent++; last=s.t0;} }
+    cSent.num.textContent=String(sent);
+    const bump=1+0.07*(1-prog(t,last,0.14));
+    cSent.num.setAttribute('transform',`translate(24,108) scale(${sent?bump:1}) translate(-24,-108)`);
+    cSent.ring.setAttribute('opacity',0.5*pulse(t,last,0.3));
+    // replies pulse
+    let rp=0,ex=0,exAge=1;
+    for(const p of T.pulse){ rp=Math.max(rp,pulse(t,p,0.6)); const a=(t-p)/0.7; if(a>=0&&a<1&&a<exAge){exAge=a;} }
+    // gentle repeating pulse after the beat (keeps it alive)
+    if(t>=T.slowPulse){ const ph=((t-T.slowPulse)%1.6)/1.6; rp=Math.max(rp,0.45*Math.sin(Math.PI*clamp(ph*2))); }
+    const hot=E(t,T.pulse[0]-0.05,0.15);
+    cRep.num.setAttribute('fill',mix(C.text,C.acc,hot));
+    cRep.dot.setAttribute('fill',mix(C.sec,C.acc,hot));
+    cRep.ring.setAttribute('opacity',clamp(hot*0.55+rp*0.45));
+    cRep.glowR.setAttribute('opacity',0.22*rp);
+    const sc=1+0.06*rp;
+    cRep.num.setAttribute('transform',`translate(24,108) scale(${sc}) translate(-24,-108)`);
+    if(exAge<1){const g=1+0.35*ease(exAge);const w=cRep.w;cRep.exp.setAttribute('x',-w*(g-1)/2);cRep.exp.setAttribute('y',-130*(g-1)/2);cRep.exp.setAttribute('width',w*g);cRep.exp.setAttribute('height',130*g);cRep.exp.setAttribute('opacity',0.8*(1-exAge));}
+    else cRep.exp.setAttribute('opacity',0);
+
+    // envelopes
+    const counts=[0,0,0,0,0,0], lastArr=[-9,-9,-9,-9,-9,-9];
+    sends.forEach((s,i)=>{
+      const p=(t-s.t0)/T.fly; const g=envs[i];
+      if(p<0||p>=1){g.setAttribute('opacity',0); if(p>=1){counts[s.k]++; lastArr[s.k]=Math.max(lastArr[s.k],s.t0+T.fly);} return;}
+      const u=easeIO(p);
+      const [x,y]=qpt(s.p0,s.p1,s.p2,u);
+      const scl=lerp(0.6,1,E(p,0,0.25))*lerp(1,0.55,clamp((p-0.6)/0.4));
+      const op=clamp(p/0.12)*(1-clamp((p-0.86)/0.14));
+      g.setAttribute('transform',`translate(${x},${y}) rotate(${s.rot*(1-u)}) scale(${scl})`);
+      g.setAttribute('opacity',op);
+    });
+
+    // tiles
+    tiles.forEach((tl,i)=>{
+      const ip=E(t,T.tiles+i*(short?0.04:0.09),0.35);
+      const myVoid=E(t,T.void0+i*0.08,(T.void1-T.void0)*0.9);
+      tl.outer.setAttribute('transform',`translate(${tl.x},${tl.y+lerp(18,0,ip)+20*myVoid}) scale(${lerp(0.94,1,ip)*lerp(1,0.94,myVoid)})`);
+      tl.outer.setAttribute('opacity',ip*lerp(1,0.16,myVoid));
+      tl.cm.setAttribute('values',1-myVoid);
+      tl.gb.setAttribute('stdDeviation',(5*myVoid).toFixed(2));
+      let h=0; for(const [ti,ht] of T.hl) if(ti===i) h=Math.max(h,pulse(t,ht-0.1,0.9));
+      const arr=pulse(t,lastArr[i],0.35);
+      tl.hl.setAttribute('opacity',clamp(h*0.95+arr*0.55));
+      tl.ic.setAttribute('stroke',mix(C.sec,C.acc,Math.max(h,arr*0.8)));
+      const stP=t-(T.status+i*0.07);
+      if(stP>=0){ tl.st.textContent='No reply'; tl.st.setAttribute('fill',mix(C.acc,C.dim,clamp(stP/0.6))); tl.st.setAttribute('opacity',clamp(stP/0.15)); }
+      else { tl.st.textContent=counts[i]? `${counts[i]} sent` : 'Waiting…'; tl.st.setAttribute('fill',counts[i]?C.sec:C.dim); tl.st.setAttribute('opacity',1-clamp((stP+0.12)/0.12)); }
+    });
+
+    // ghosts + fog
+    for(const gh of ghosts){
+      const a=t-gh.spawn;
+      if(a<0||a>gh.life){gh.g.setAttribute('opacity',0);continue;}
+      const x=gh.x0+gh.vx*a, y=gh.y0+gh.vy*a;
+      const op=clamp(a/0.35)*(1-clamp((a-gh.life*0.45)/(gh.life*0.55)))*0.75;
+      gh.g.setAttribute('transform',`translate(${x},${y}) rotate(${gh.rot0+gh.vr*a}) scale(${gh.sc*lerp(1,0.7,a/gh.life)})`);
+      gh.g.setAttribute('opacity',op);
+    }
+    fog.setAttribute('opacity',vp);
+    fog.setAttribute('rx',1100+40*Math.sin(t*0.9));
+    vig.setAttribute('opacity',0.85*vp);
+  }
+  return {render, dur:T.end+1.0};
+}
+
+// ======================================================================
+// Scenes B + C: AI talks to AI; then humans meet face to face
+// ======================================================================
+const ROWY=600;
+const CHIPX=[600,960,1320];
+const LABELS=['AI writes the CV','AI screens the CV','AI interviewer'];
+const HUMX=[200,1720];
+const ARC={p0:[200,ROWY-88],p1:[960,90],p2:[1720,ROWY-88]};
+
+function buildPipeline(){
+  const linkL=el('g'), dashL=el('g'), chipL=el('g'), bubL=el('g'), humL=el('g');
+  const links=[0,1].map(i=>{
+    const x1=CHIPX[i]+92+10, x2=CHIPX[i+1]-92-10;
+    const base=el('line',{x1,y1:ROWY,x2,y2:ROWY,stroke:C.edge,'stroke-width':3,'stroke-linecap':'round'},linkL);
+    const flow=el('line',{x1,y1:ROWY,x2,y2:ROWY,stroke:C.acc,'stroke-width':3,'stroke-dasharray':'6 14','stroke-linecap':'round',opacity:0},linkL);
+    return {x1,x2,base,flow};
+  });
+  const sideLinks=[[HUMX[0]+84,CHIPX[0]-102],[CHIPX[2]+102,HUMX[1]-84]].map(([x1,x2])=>
+    el('line',{x1,y1:ROWY,x2,y2:ROWY,stroke:C.edge,'stroke-width':2.5,'stroke-dasharray':'2 10','stroke-linecap':'round',opacity:0},linkL));
+  const chips=LABELS.map((l,i)=>{const c=chip(chipL,l);return c;});
+  const humans=['Candidate','Recruiter'].map((name,i)=>{
+    const g=el('g',{},humL);
+    const p=person(g,70);
+    const lab=txt(g,name,{x:0,y:70+52,'text-anchor':'middle','font-size':32,'font-weight':600,fill:C.sec});
+    return {g,p,lab};
+  });
+  const dashA=el('path',{fill:'none',stroke:C.dim,'stroke-width':3,'stroke-dasharray':'10 12','stroke-linecap':'round'},dashL);
+  const dashB=el('path',{fill:'none',stroke:C.dim,'stroke-width':3,'stroke-dasharray':'10 12','stroke-linecap':'round'},dashL);
+  const endA=el('circle',{r:6,fill:C.dim},dashL), endB=el('circle',{r:6,fill:C.dim},dashL);
+  const bubbles=[]; for(let i=0;i<8;i++) bubbles.push(bubbleEl(bubL));
+  return {linkL,dashL,chipL,bubL,humL,links,sideLinks,chips,humans,dashA,dashB,endA,endB,bubbles};
+}
+// bubble schedule: from chip a to chip b
+function bubbleSchedule(){
+  const S=[{a:0,b:1,t0:1.15},{a:1,b:2,t0:1.75}];
+  const r=rng(11);
+  let t=2.35, k=0;
+  while(t<7.2){ const link=k%2; const back=(k%5===3); S.push(back?{a:link+1,b:link,t0:t}:{a:link,b:link+1,t0:t}); t+=0.42+r()*0.12; k++; }
+  return S;
+}
+const BFLY=0.62;
+function drawBubbles(P,S,t,fade=1){
+  let slot=0; const arrive=[0,0,0];
+  for(const s of S){
+    const p=(t-s.t0)/BFLY;
+    arrive[s.b]=Math.max(arrive[s.b],pulse(t,s.t0+BFLY*0.9,0.4));
+    arrive[s.a]=Math.max(arrive[s.a],0.5*pulse(t,s.t0,0.3));
+    if(p<0||p>=1||slot>=P.bubbles.length) continue;
+    const g=P.bubbles[slot++];
+    const u=easeIO(p);
+    const xa=CHIPX[s.a]+(s.b>s.a?60:-60), xb=CHIPX[s.b]+(s.b>s.a?-60:60);
+    const x=lerp(xa,xb,u), y=ROWY-Math.sin(Math.PI*u)*70 - (s.b<s.a?-0:0);
+    const yy = s.b<s.a ? ROWY+Math.sin(Math.PI*u)*70 : y;
+    const sc=lerp(0.5,1,clamp(Math.sin(Math.PI*u)*1.6));
+    g.setAttribute('transform',`translate(${x},${yy}) scale(${sc})`);
+    g.setAttribute('opacity',clamp(Math.sin(Math.PI*u)*2.2)*fade);
+  }
+  for(;slot<P.bubbles.length;slot++) P.bubbles[slot].setAttribute('opacity',0);
+  return arrive;
+}
+
+function sceneAI(){
+  const T={chip:[0.2,0.75,1.3],chipDur:0.35,hum:1.95,dash0:2.2,dash1:2.6,end:7.0};
+  const P=buildPipeline();
+  const S=bubbleSchedule();
+  function render(t){
+    t=Math.min(t,T.end);
+    // chips
+    const arrive=drawBubbles(P,S,t);
+    P.chips.forEach((c,i)=>{
+      const p=E(t,T.chip[i],T.chipDur);
+      const bob=Math.sin(t*2.2+i*1.3)*3*E(t,2.8,0.8);
+      c.g.setAttribute('transform',`translate(${CHIPX[i]},${ROWY+lerp(24,0,p)+bob}) scale(${lerp(0.92,1,p)})`);
+      c.g.setAttribute('opacity',p);
+      const land=pulse(t,T.chip[i]+T.chipDur*0.6,0.6);
+      c.ring.setAttribute('opacity',clamp(land*0.9+arrive[i]*0.8));
+      c.glowC.setAttribute('opacity',clamp(land*0.6+arrive[i]*0.45+0.18*E(t,2.4,0.6)));
+      c.setBlink(blinkAt(t,i*0.9));
+      c.ant.setAttribute('opacity',0.55+0.45*Math.abs(Math.sin(t*3+i)));
+    });
+    P.links.forEach((l,i)=>{
+      const p=E(t,T.chip[i+1]-0.05,0.35);
+      l.base.setAttribute('opacity',p);
+      l.flow.setAttribute('opacity',p*0.85);
+      l.flow.setAttribute('stroke-dashoffset',-t*60);
+    });
+    // humans (grey)
+    P.humans.forEach((h,i)=>{
+      const p=E(t,T.hum+i*0.12,0.4);
+      h.g.setAttribute('transform',`translate(${HUMX[i]},${ROWY+lerp(16,0,p)}) scale(${lerp(0.92,1,p)})`);
+      h.g.setAttribute('opacity',p);
+      h.p.setColor(C.dim,0);
+      h.lab.setAttribute('fill',C.sec);
+    });
+    P.sideLinks.forEach((s,i)=>{s.setAttribute('opacity',0.7*E(t,T.hum+0.15,0.4));});
+    // dashed arc that never connects
+    const dp=E(t,T.dash0,T.dash1-T.dash0);
+    const breathe=E(t,3.0,0.8)*0.025*(0.5-0.5*Math.cos((t-3.0)*2.4));
+    const uA=lerp(0,0.43,dp)+breathe, uB=lerp(1,0.57,dp)-breathe;
+    P.dashA.setAttribute('d',qpath(ARC.p0,ARC.p1,ARC.p2,0,Math.max(uA,0.0001)));
+    P.dashB.setAttribute('d',qpath(ARC.p0,ARC.p1,ARC.p2,Math.min(uB,0.9999),1));
+    const ea=qpt(ARC.p0,ARC.p1,ARC.p2,uA), eb=qpt(ARC.p0,ARC.p1,ARC.p2,uB);
+    P.endA.setAttribute('cx',ea[0]);P.endA.setAttribute('cy',ea[1]);
+    P.endB.setAttribute('cx',eb[0]);P.endB.setAttribute('cy',eb[1]);
+    P.dashL.setAttribute('opacity',dp>0?clamp(dp*4):0);
+  }
+  return {render,dur:T.end+1.0};
+}
+
+function sceneF2F(){
+  const T={fall:0.0,move0:0.35,move1:1.65,link0:1.55,meet:2.0,label:2.3,end:5.0};
+  const P=buildPipeline();
+  const S=bubbleSchedule();
+  const HX1=[690,1230], HY1=520, R1=1.36; // human end positions (radius 70*1.36≈95)
+  const lgL=el('g'); svg.insertBefore(lgL,P.humL);
+  const warm=el('ellipse',{cx:960,cy:HY1,rx:620,ry:300,fill:'url(#glow)',opacity:0},lgL);
+  const linkGlow=el('line',{y1:HY1,y2:HY1,stroke:C.acc,'stroke-width':18,'stroke-linecap':'round',filter:'url(#soft)',opacity:0},lgL);
+  const linkA=el('line',{y1:HY1,y2:HY1,stroke:C.acc,'stroke-width':8,'stroke-linecap':'round'},lgL);
+  const linkB=el('line',{y1:HY1,y2:HY1,stroke:C.acc,'stroke-width':8,'stroke-linecap':'round'},lgL);
+  const flash=el('circle',{cx:960,cy:HY1,r:60,fill:'url(#glow)',opacity:0},lgL);
+  const dots=[0,1,2,3].map(()=>el('circle',{r:7,fill:'#FFD9C7',opacity:0},lgL));
+  const pill=el('g',{opacity:0});
+  el('rect',{x:-100,y:-28,width:200,height:56,rx:28,fill:mix(C.card,C.acc,0.18),stroke:C.acc,'stroke-width':2},pill);
+  txt(pill,'In person',{x:0,y:10,'text-anchor':'middle','font-size':28,'font-weight':700,fill:C.text});
+  const HC=[C.blue,C.green];
+  function render(t){
+    t=Math.min(t,T.end);
+    const fade=1-E(t,0,0.5);
+    const arrive=drawBubbles(P,S,7.0+t,fade);
+    // chips fall away + dim
+    P.chips.forEach((c,i)=>{
+      const p=easeIn(prog(t,T.fall+i*0.12,0.75));
+      c.g.setAttribute('transform',`translate(${CHIPX[i]},${ROWY+90*p}) scale(${lerp(1,0.9,p)}) rotate(${(i-1)*6*p})`);
+      c.g.setAttribute('opacity',lerp(1,0.0,p));
+      c.ring.setAttribute('opacity',0); c.glowC.setAttribute('opacity',0.18*(1-p));
+      c.setBlink(blinkAt(t+7,i*0.9));
+    });
+    P.links.forEach(l=>{l.base.setAttribute('opacity',fade);l.flow.setAttribute('opacity',0.85*fade);l.flow.setAttribute('stroke-dashoffset',-(t+7)*60);});
+    P.sideLinks.forEach(s=>s.setAttribute('opacity',0.7*fade));
+    // dashed arc fades out
+    const uA=0.43,uB=0.57;
+    P.dashA.setAttribute('d',qpath(ARC.p0,ARC.p1,ARC.p2,0,uA));
+    P.dashB.setAttribute('d',qpath(ARC.p0,ARC.p1,ARC.p2,uB,1));
+    const ea=qpt(ARC.p0,ARC.p1,ARC.p2,uA), eb=qpt(ARC.p0,ARC.p1,ARC.p2,uB);
+    P.endA.setAttribute('cx',ea[0]);P.endA.setAttribute('cy',ea[1]);P.endB.setAttribute('cx',eb[0]);P.endB.setAttribute('cy',eb[1]);
+    P.dashL.setAttribute('opacity',1-E(t,0.25,0.5));
+    // humans move in + colour up
+    const mp=easeIO(prog(t,T.move0,T.move1-T.move0));
+    const cp=E(t,T.move0+0.4,1.0);
+    const hx=[lerp(HUMX[0],HX1[0],mp),lerp(HUMX[1],HX1[1],mp)];
+    const hy=lerp(ROWY,HY1,mp);
+    const settled=E(t,T.move1,0.6);
+    P.humans.forEach((h,i)=>{
+      const bob=Math.sin((t-T.move1)*2.0+i*Math.PI)*4*settled;
+      h.g.setAttribute('transform',`translate(${hx[i]},${hy+bob}) scale(${lerp(1,R1,mp)})`);
+      h.p.setColor(mix(C.dim,HC[i],cp),cp);
+      h.lab.setAttribute('fill',mix(C.sec,C.text,cp));
+      h.lab.setAttribute('font-size',lerp(32,26,mp));
+      h.p.halo.setAttribute('opacity',0.35*E(t,T.meet,0.5)*(0.8+0.2*Math.sin(t*2.4+i)));
+    });
+    // warm link: both halves grow to meet at centre at T.meet
+    const r=70*R1+12;
+    const xa0=HX1[0]+r, xb0=HX1[1]-r, mid=960;
+    const lp=E(t,T.link0,T.meet-T.link0)*(t>=T.link0?1:0);
+    const ok=t>=T.link0;
+    linkA.setAttribute('x1',xa0);linkA.setAttribute('x2',lerp(xa0,mid,easeIO(prog(t,T.link0,T.meet-T.link0))));
+    linkB.setAttribute('x1',xb0);linkB.setAttribute('x2',lerp(xb0,mid,easeIO(prog(t,T.link0,T.meet-T.link0))));
+    linkA.setAttribute('opacity',ok?1:0);linkB.setAttribute('opacity',ok?1:0);
+    linkGlow.setAttribute('x1',xa0);linkGlow.setAttribute('x2',xb0);
+    const breathe=0.75+0.25*Math.sin((t-T.meet)*2.6);
+    linkGlow.setAttribute('opacity',t>=T.meet?E(t,T.meet,0.3)*0.7*breathe:0);
+    const fl=pulse(t,T.meet,0.9);
+    flash.setAttribute('r',60+140*prog(t,T.meet,0.9));
+    flash.setAttribute('opacity',fl*1.4);
+    warm.setAttribute('opacity',0.35*E(t,T.meet,0.8)*breathe);
+    // pulses travelling along the link
+    dots.forEach((d,j)=>{
+      if(t<T.meet+0.3){d.setAttribute('opacity',0);return;}
+      const ph=(((t-T.meet-0.3)*0.55)+j*0.25)%1;
+      const dir=j%2===0;
+      const x=dir?lerp(xa0,xb0,ph):lerp(xb0,xa0,ph);
+      d.setAttribute('cx',x);d.setAttribute('cy',HY1);
+      d.setAttribute('opacity',Math.sin(Math.PI*ph)*E(t,T.meet+0.3,0.3));
+    });
+    // label
+    const pp=E(t,T.label,0.35);
+    pill.setAttribute('transform',`translate(960,${HY1+78+lerp(10,0,pp)}) scale(${lerp(0.92,1,pp)})`);
+    pill.setAttribute('opacity',pp);
+  }
+  return {render,dur:T.end+1.0};
+}
+
+const S = SCENE==='void'?sceneVoid(false):SCENE==='void_short'?sceneVoid(true):SCENE==='ai'?sceneAI():sceneF2F();
+window.render=S.render;
+window.DURATION=S.dur;
+window.ready=(async()=>{
+  await Promise.all(['400','500','600','700','800'].map(w=>document.fonts.load(`${w} 20px Inter`)).concat([document.fonts.load('400 20px JBM'),document.fonts.load('500 20px JBM')]));
+  await document.fonts.ready;
+  S.render(0);
+  return true;
+})();
+</script>
+</body>
+</html>

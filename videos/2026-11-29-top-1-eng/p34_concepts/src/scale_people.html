@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="lib.js"></script>
+<style>
+.colhead{top:64px;text-align:center}
+#saas{left:230px;top:200px;width:380px;height:260px;overflow:hidden}
+.dots{position:absolute;left:22px;top:20px;display:flex;gap:10px}.dots i{width:14px;height:14px;border-radius:50%;background:#3A3A42;display:block}
+#saasT{position:absolute;left:30px;top:62px;font:800 52px/1 Inter;color:var(--tx)}
+.cust{position:absolute;top:548px}
+.bub{position:absolute;top:688px;padding:16px 22px;border-radius:18px;background:#1E1E24;border:1.5px solid #3A3A42;font:700 30px/1 Inter;color:var(--tx);white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.bub:before{content:'';position:absolute;left:50%;top:-11px;width:18px;height:18px;margin-left:-9px;background:#1E1E24;border-left:1.5px solid #3A3A42;border-top:1.5px solid #3A3A42;transform:rotate(45deg)}
+#gov{left:1330px;top:250px;width:470px;height:470px}
+.face{position:absolute;inset:0;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.55);box-sizing:border-box;backface-visibility:hidden}
+#govL{position:absolute;left:0;right:0;bottom:36px;text-align:center;font:800 42px/1 Inter;color:var(--tx)}
+#stamp{position:absolute;left:42px;top:236px;padding:14px 22px;border:5px solid #3DDC97;border-radius:14px;font:800 30px/1 Inter;letter-spacing:.06em;color:#3DDC97;display:flex;align-items:center;gap:12px;background:rgba(14,14,16,.82);white-space:nowrap}
+#back{border:2px solid var(--acc)}
+#grid{position:absolute;left:24px;top:34px;display:grid;grid-template-columns:repeat(5,70px);gap:12px 18px}
+#backL{position:absolute;left:0;right:0;bottom:36px;text-align:center;font:800 42px/1 Inter;color:var(--tx)}
+.axl{position:absolute;top:962px;font:500 28px/1 'JetBrains Mono';color:var(--tx2)}
+</style></head><body><div id="stage">
+  <div class="colhead" id="hl" style="left:40px;width:760px">As small as a <span class="acc">SaaS</span></div>
+  <div class="colhead" id="hr" style="left:900px;width:960px">As crazy as a <span class="acc">rocket</span></div>
+
+  <div id="left" class="abs" style="inset:0">
+    <svg class="full"><g id="links" stroke="#5A5A64" stroke-width="3" stroke-dasharray="8 8" fill="none">
+      <path id="k1" d="M205 548L340 462"/><path id="k2" d="M420 548V462"/><path id="k3" d="M635 548L500 462"/></g></svg>
+    <div class="card" id="saas"><div class="dots"><i></i><i></i><i></i></div><div id="saasT">SaaS</div>
+      <svg width="380" height="260" style="position:absolute;left:0;top:0"><g id="bars"></g></svg></div>
+    <div class="cust" id="c1" style="left:161px"></div>
+    <div class="cust" id="c2" style="left:376px"></div>
+    <div class="cust" id="c3" style="left:591px"></div>
+    <div class="bub" id="s1" style="left:205px">Too slow</div>
+    <div class="bub" id="s2" style="left:420px">Add export</div>
+    <div class="bub" id="s3" style="left:635px">Login bug</div>
+  </div>
+
+  <!-- rocket on pad -->
+  <svg class="full" id="rocketSv">
+    <g id="tower" stroke="#4A4A54" stroke-width="4" fill="none">
+      <path d="M900 860V420M960 860V420M900 420H960M900 480L960 540M960 480L900 540M900 600L960 660M960 600L900 660M900 720L960 780M960 720L900 780M960 560H1010M960 700H1010"/></g>
+    <path id="pad" d="M880 860H1240" stroke="#5A5A64" stroke-width="8" stroke-linecap="round"/>
+    <g id="puffs"></g>
+    <g id="rocket">
+      <path id="flame" d="M1080 820q-22 40 0 110q22-70 0-110z" fill="#F5B800"/>
+      <path id="flame2" d="M1080 820q-12 26 0 66q12-40 0-66z" fill="#D97757"/>
+      <path d="M1040 760l-40 60v20h40z" fill="#D97757"/><path d="M1120 760l40 60v20h-40z" fill="#D97757"/>
+      <path d="M1080 420c-34 40-46 100-46 170v240h92V590c0-70-12-130-46-170z" fill="#E8E8EC"/>
+      <path d="M1080 420c-20 24-32 50-38 80h76c-6-30-18-56-38-80z" fill="#D97757"/>
+      <circle cx="1080" cy="580" r="20" fill="#16161A" stroke="#4DA3FF" stroke-width="6"/>
+      <rect x="1034" y="820" width="92" height="14" fill="#A1A1AA"/>
+      <path d="M1080 680v120" stroke="#C9C9CF" stroke-width="4"/>
+    </g>
+    <path id="conn" d="M1150 580C1220 580 1250 500 1330 500" fill="none" stroke="#D97757" stroke-width="4" stroke-dasharray="10 10"/>
+  </svg>
+
+  <div class="abs" id="gov">
+    <div class="face" id="front">
+      <svg width="470" height="470" style="position:absolute;left:0;top:0">
+        <g fill="none" stroke="#C9C9CF" stroke-width="6" stroke-linejoin="round">
+          <path d="M95 160L235 80L375 160Z"/><path d="M110 176H360"/>
+          <path d="M140 190V320M195 190V320M275 190V320M330 190V320"/>
+          <path d="M100 334H370M80 356H390"/>
+        </g></svg>
+      <div id="govL">Government</div>
+      <div id="stamp"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="#3DDC97" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>LAUNCH LICENCE</div>
+    </div>
+    <div class="face" id="back"><div id="grid"></div><div id="backL">Run by <span class="acc">people</span></div></div>
+  </div>
+
+  <svg class="full"><path id="axis" d="M200 975H1720" stroke="#3A3A42" stroke-width="3"/><path id="axh" d="M1706 965L1722 975L1706 985" stroke="#3A3A42" stroke-width="3" fill="none"/>
+    <circle id="mk" cx="0" cy="975" r="12" fill="#D97757"/></svg>
+  <div class="axl" id="axs" style="left:96px">small</div>
+  <div class="axl" id="axc" style="left:1740px">crazy</div>
+</div>
+<script>
+const { P, pop, fade, draw, lerp, cl, $, avatar, mix } = L;
+const T = { small: 1.55, saas: 1.72, cust: 4.32, b1: 5.3, b2: 5.8, b3: 6.3, crazy: 8.2, rocket: 9.06, gov: 12.6, stamp: 14.5, lift: 14.8, people: 16.0 };
+const TONES = ['#8FA3B8', '#B8A38F', '#9CB89A', '#B89AB0', '#A1A1AA'];
+['c1', 'c2', 'c3'].forEach((c, i) => $(c).innerHTML = avatar(88, TONES[i]));
+let bh = ''; [70, 95, 120, 150, 185].forEach((h, i) => bh += `<rect id="bar${i}" x="${40 + i * 62}" width="40" rx="6" fill="${i === 4 ? '#D97757' : '#4DA3FF'}" data-h="${h}"/>`);
+$('bars').innerHTML = bh;
+let gh = ''; for (let i = 0; i < 20; i++) gh += `<div id="p${i}">${avatar(70, TONES[i % 5], '#1E1E24', i % 3 === 1 ? '#D97757' : '#2A2A30', 2.5)}</div>`;
+$('grid').innerHTML = gh;
+let ph = ''; for (let i = 0; i < 6; i++) ph += `<circle id="pf${i}" r="20" fill="#5A5A64"/>`; $('puffs').innerHTML = ph;
+
+window.setT = t => {
+  // scale axis + marker
+  draw('axis', P(t, 0, 1.1, L.EIO)); draw('axh', P(t, 0.9, 0.2));
+  fade('axs', t, 0.3, 0.4); fade('axc', t, 0.8, 0.4);
+  const mx = lerp(420, 1350, P(t, T.crazy, 0.8, L.EIO));
+  pop($('mk'), t, 1.2, { s: 0.3 }); $('mk').setAttribute('cx', mx); $('mk').style.transformOrigin = `${mx}px 975px`;
+  // left zone: SaaS
+  pop('hl', t, T.small, { y: 10 });
+  pop('saas', t, T.saas - 0.03);
+  for (let i = 0; i < 5; i++) { const b = $('bar' + i), h = +b.dataset.h * P(t, T.saas + 0.25 + i * 0.07, 0.35) * (1 + 0.03 * Math.sin(t * 2 + i)); b.setAttribute('y', 236 - h); b.setAttribute('height', h); }
+  ['c1', 'c2', 'c3'].forEach((c, i) => pop(c, t, T.cust - 0.12 + i * 0.08, { y: 14 }));
+  ['k1', 'k2', 'k3'].forEach((k, i) => { draw(k, P(t, T.cust + 0.1 + i * 0.06, 0.3)); if (t > T.cust + 0.6) { $(k).style.strokeDasharray = '8 8'; $(k).style.strokeDashoffset = t * 30; } });
+  [['s1', T.b1], ['s2', T.b2], ['s3', T.b3]].forEach(([s, tb], i) => {
+    pop(s, t, tb - 0.05, { base: `translateX(-50%) translateY(${t > tb + 0.4 ? 4 * Math.sin((t - tb) * 2.4 + i) : 0}px)`, y: -10 });
+  });
+  $('left').style.opacity = 1 - 0.6 * P(t, T.crazy, 0.6);
+  // right zone: rocket
+  pop('hr', t, T.crazy, { y: 10 });
+  const rk = P(t, T.rocket - 0.05, 0.4);
+  $('tower').style.opacity = rk; $('pad').style.opacity = rk;
+  const lift = P(t, T.lift, 0.9, L.EIO);
+  const bob = t > T.lift + 0.9 ? 3 * Math.sin((t - T.lift) * 3) : 0;
+  $('rocket').style.opacity = rk;
+  $('rocket').style.transform = `translateY(${(1 - rk) * 50 - 60 * lift + bob}px)`;
+  const fl = P(t, T.lift - 0.1, 0.25);
+  const fk = 0.8 + 0.25 * Math.sin(t * 37) + 0.1 * Math.sin(t * 53);
+  ['flame', 'flame2'].forEach(f => { $(f).style.opacity = fl; $(f).style.transformOrigin = '1080px 820px'; $(f).style.transform = `scaleY(${fl * fk * (1 + 0.6 * lift)})`; });
+  // vent puffs while waiting on the pad
+  for (let i = 0; i < 6; i++) {
+    const per = 1.6, a = ((t - T.rocket - 0.4 - i * per / 6) % per + per) % per / per, on = t > T.rocket + 0.4 + i * per / 6 ? 1 : 0;
+    const side = i % 2 ? 1 : -1, e = $('pf' + i);
+    e.setAttribute('cx', 1080 + side * (60 + 90 * a)); e.setAttribute('cy', 850 - 30 * a); e.setAttribute('r', 10 + 22 * a);
+    e.style.opacity = on * rk * 0.35 * (1 - a) * (t > T.lift ? 1.6 : 1);
+  }
+  // government
+  pop('gov', t, T.gov - 0.05, { y: 12 });
+  draw('conn', P(t, T.gov + 0.2, 0.4));
+  if (t > T.gov + 0.65) { $('conn').style.strokeDasharray = '10 10'; $('conn').style.strokeDashoffset = -t * 40; }
+  // stamp slams on
+  const sp = P(t, T.stamp, 0.22, L.bez(.3, 0, .6, 1));
+  $('stamp').style.opacity = sp; $('stamp').style.transform = `rotate(-9deg) scale(${lerp(1.5, 1, sp)})`;
+  // flip to reveal the people
+  const fp = P(t, T.people, 0.5, L.EIO), ang = fp * 180;
+  $('gov').style.transform += ` perspective(1600px) rotateY(${ang <= 90 ? ang : ang - 180}deg)`;
+  $('front').style.visibility = ang <= 90 ? 'visible' : 'hidden';
+  $('back').style.visibility = ang > 90 ? 'visible' : 'hidden';
+  const glow = P(t, T.people + 0.4, 0.3);
+  $('back').style.boxShadow = `0 0 0 ${glow * (6 + 3 * Math.sin(t * 5))}px rgba(217,119,87,.22), 0 20px 70px rgba(217,119,87,${0.3 * glow})`;
+  for (let i = 0; i < 20; i++) pop('p' + i, t, T.people + 0.25 + i * 0.012, { s: 0.6, d: 0.25 });
+};
+window.setT(0);
+</script></body></html>

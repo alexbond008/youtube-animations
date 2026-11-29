@@ -1,0 +1,118 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="lib.js"></script>
+<style>
+#ai{left:770px;top:478px;width:200px;text-align:center;font:800 76px/1 Inter;color:var(--tx)}
+#gain{left:780px;top:300px;width:260px;text-align:center;font:700 32px/1 'JetBrains Mono';color:var(--acc)}
+.pin{position:absolute;font:500 36px/1 'JetBrains Mono';color:var(--tx2)}
+.rl{position:absolute;font:500 28px/1 'JetBrains Mono';color:#6E6E78}
+</style></head><body><div id="stage">
+  <div class="title" id="title">AI is an <span class="acc">amplifier</span></div>
+
+  <div class="card" id="cin" style="left:110px;top:380px;width:440px;height:280px"></div>
+  <div class="lbl" id="lin" style="left:110px;top:322px">Your skills</div>
+  <div class="tag" id="tin" style="left:132px;top:398px">IN</div>
+
+  <div class="card" id="cout" style="left:1170px;top:300px;width:640px;height:440px"></div>
+  <div class="lbl" id="lout" style="left:1170px;top:242px">Output</div>
+  <div class="tag" id="tout" style="left:1192px;top:318px">OUT</div>
+
+  <svg class="full" id="sv">
+    <g id="grat" stroke="#24242B" stroke-width="2" fill="none">
+      <g id="gin"><path d="M130 520H530" stroke-dasharray="6 8"/><path d="M225 400V640M320 400V640M415 400V640"/></g>
+      <g id="gout"><path d="M1190 520H1790" stroke-dasharray="6 8"/><path d="M1310 320V720M1430 320V720M1550 320V720M1670 320V720M1190 420H1790M1190 620H1790"/></g>
+    </g>
+    <!-- feedback network (non-inverting, gain 10) -->
+    <g fill="none" stroke="#5A5A64" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path id="fb1" d="M760 570H720V740"/>
+      <path id="rf" d="M720 740H840l10 -14l20 28l20 -28l20 28l20 -28l20 28l10 -14H1110V520"/>
+      <path id="rg" d="M720 740V770l-14 10l28 20l-28 20l28 20l-28 20l28 20l-14 10V902"/>
+      <path id="gnd" d="M688 902H752M700 916H740M712 930H728"/>
+    </g>
+    <circle id="jn" cx="1110" cy="520" r="7" fill="#8A8A94"/>
+    <circle id="jn2" cx="720" cy="740" r="7" fill="#8A8A94"/>
+    <!-- wires -->
+    <path id="win" d="M550 520H650V470H760" fill="none" stroke="#8A8A94" stroke-width="4" stroke-linejoin="round"/>
+    <path id="wout" d="M1060 520H1170" fill="none" stroke="#8A8A94" stroke-width="4"/>
+    <path id="fin" d="M550 520H650V470H760" fill="none" stroke="#4DA3FF" stroke-width="5" stroke-dasharray="5 21" stroke-linecap="round"/>
+    <path id="fout" d="M1060 520H1170" fill="none" stroke="#D97757" stroke-width="5" stroke-dasharray="5 21" stroke-linecap="round"/>
+    <!-- op-amp -->
+    <path id="triFill" d="M760 360L760 680L1060 520Z" fill="#16161A"/>
+    <path id="tri" d="M760 360L760 680L1060 520Z" fill="none" stroke="#F5F5F7" stroke-width="5" stroke-linejoin="round"/>
+    <!-- traces -->
+    <polyline id="pin" fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+    <polyline id="pout" fill="none" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+  <div class="pin" id="pplus" style="left:772px;top:452px">+</div>
+  <div class="pin" id="pminus" style="left:772px;top:552px">−</div>
+  <div class="rl" id="rfl" style="left:874px;top:690px">R<sub style="font-size:20px">f</sub></div>
+  <div class="rl" id="rgl" style="left:752px;top:820px">R<sub style="font-size:20px">g</sub></div>
+  <div class="abs" id="ai">AI</div>
+  <div class="abs" id="gain">gain ×10</div>
+
+  <div class="chip blue" id="chLots" style="left:330px;top:694px"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 4.5-4 5-2" fill="none" stroke="#9CCBFF" stroke-width="2.6" stroke-linecap="round"/></svg>Lots of skills</div>
+  <div class="chip" id="chNone" style="left:330px;top:694px;color:#C9C9CF"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M2 12l2-2 2 3 2-4 2 5 2-3 2 2 2-3 2 4 2-2 2 1" fill="none" stroke="#A1A1AA" stroke-width="2.2" stroke-linejoin="round"/></svg>No knowledge</div>
+  <div class="chip accent" id="chSuper" style="left:1490px;top:774px"><svg width="30" height="34" viewBox="0 0 20 24"><path d="M12 1L2 14h7l-2 9 11-14h-7z" fill="#fff"/></svg>Superpower</div>
+  <div class="chip red" id="chSlop" style="left:1490px;top:774px"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="#FF8A80" stroke-width="3.2" stroke-linecap="round"/></svg>Slop</div>
+</div>
+<script>
+const { P, pop, fade, draw, lerp, cl, noise, mix, $ } = L;
+const T = { ai: 0.0, amp: 1.09, skills: 2.15, lots: 4.63, useAI: 6.23, superp: 8.93, nothing: 11.15, output: 15.10, slop: 16.90 };
+function trace(el, x0, x1, cy, A, N, t, col, half) {
+  const pts = [];
+  for (let x = x0; x <= x1; x += 4) {
+    const u = (x - x0) / (x1 - x0);
+    let y = A * Math.sin(2 * Math.PI * (u * 2.2 - 0.55 * t)) + N * noise(u * 620, t, 1.7);
+    y = Math.max(-half, Math.min(half, y));
+    pts.push(x + ',' + (cy - y).toFixed(1));
+  }
+  el.setAttribute('points', pts.join(' ')); el.style.stroke = col;
+}
+window.setT = t => {
+  // "AI" first, breathing glow so the open is alive
+  pop('ai', t, T.ai);
+  $('ai').style.textShadow = `0 0 ${18 + 10 * Math.sin(t * 5)}px rgba(217,119,87,${0.25 + 0.15 * Math.sin(t * 5)})`;
+  pop('title', t, T.amp, { y: 10 });
+  // op-amp symbol draws on "amplifier"
+  draw('tri', P(t, T.amp - 0.03, 0.55, L.EIO));
+  fade('triFill', t, T.amp + 0.25, 0.3);
+  const fb = P(t, T.amp + 0.3, 0.6, L.EIO);
+  draw('fb1', cl(fb * 3)); draw('rf', cl(fb * 1.3)); draw('rg', cl(fb * 1.6 - 0.3)); draw('gnd', cl(fb * 2 - 1));
+  fade('jn', t, T.amp + 0.7, 0.2); fade('jn2', t, T.amp + 0.5, 0.2);
+  fade('pplus', t, T.amp + 0.3, 0.25); fade('pminus', t, T.amp + 0.3, 0.25);
+  fade('rfl', t, T.amp + 0.75, 0.3); fade('rgl', t, T.amp + 0.8, 0.3);
+  pop('gain', t, T.amp + 0.55);
+  // input on "your own skills", output card shortly after
+  pop('cin', t, T.skills); pop('lin', t, T.skills, { y: 8 }); fade('tin', t, T.skills + 0.15); fade('gin', t, T.skills + 0.1);
+  draw('win', P(t, T.skills, 0.35));
+  draw('wout', P(t, T.skills + 0.55, 0.25));
+  pop('cout', t, T.skills + 0.6); pop('lout', t, T.skills + 0.6, { y: 8 }); fade('tout', t, T.skills + 0.75); fade('gout', t, T.skills + 0.7);
+
+  // signal levels
+  const caseB = P(t, T.nothing, 0.5, L.EIO);
+  const Ain = 86 * P(t, T.lots - 0.05, 0.45) * (1 - caseB);
+  const Nin = 1.6 + 9 * caseB;
+  const Aout = 205 * P(t, T.useAI - 0.05, 0.6) * (1 - P(t, T.nothing, 0.55, L.EIO));
+  const slopP = P(t, T.output - 0.05, 0.8, L.EIO);
+  const Nout = 1.6 + 160 * slopP;
+  const inOn = P(t, T.skills + 0.25, 0.3), outOn = P(t, T.skills + 0.8, 0.3);
+  trace($('pin'), 140, 520, 520, Ain, Nin, t, mix('#4DA3FF', '#A1A1AA', caseB), 126);
+  trace($('pout'), 1190, 1790, 520, Aout, Nout, t, mix('#D97757', '#A8A0A3', caseB), 205);
+  $('pin').style.opacity = inOn; $('pout').style.opacity = outOn;
+  $('pout').style.filter = Aout > 20 ? `drop-shadow(0 0 ${8 * Aout / 205}px rgba(217,119,87,.7))` : 'none';
+  // flowing signal dashes on the wires
+  $('fin').style.strokeDashoffset = -t * 80; $('fout').style.strokeDashoffset = -t * 80;
+  $('fin').style.opacity = 0.9 * Ain / 86 + 0.5 * caseB * inOn;
+  $('fin').style.stroke = mix('#4DA3FF', '#A1A1AA', caseB);
+  $('fout').style.opacity = 0.9 * Aout / 205 + 0.6 * slopP;
+  $('fout').style.stroke = mix('#D97757', '#A8A0A3', caseB);
+  // output card goes red with slop
+  const red = P(t, T.slop, 0.35);
+  $('cout').style.borderColor = mix('#2A2A30', '#FF5A4E', red * 0.75);
+  // chips
+  pop('chLots', t, T.lots, { base: 'translateX(-50%)', y: 10, out: T.nothing });
+  pop('chNone', t, T.nothing + 0.3, { base: 'translateX(-50%)', y: 10 });
+  pop('chSuper', t, T.superp - 0.03, { base: 'translateX(-50%)', y: 10, s: 0.85, out: T.nothing });
+  $('chSuper').style.boxShadow = `0 0 0 ${6 + 4 * Math.sin(t * 4.2)}px rgba(217,119,87,.2), 0 12px 40px rgba(217,119,87,.4)`;
+  pop('chSlop', t, T.slop, { base: 'translateX(-50%)', y: 10, s: 0.85 });
+};
+window.setT(0);
+</script></body></html>
