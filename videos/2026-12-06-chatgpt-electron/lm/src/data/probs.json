@@ -1,0 +1,187 @@
+{
+ "model": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
+ "prompt": "Write a Shakespeare-style sonnet in iambic pentameter about whether AI will take over the world.",
+ "template": "chat template, assistant turn = sonnet prefix",
+ "positions": [
+  {
+   "prefix": "Shall minds of",
+   "sonnet_next": {
+    "text": " silicon",
+    "id": 50592,
+    "p": 0.005118031054735184,
+    "rank": 26
+   },
+   "top5": [
+    {
+     "id": 279,
+     "text": " the",
+     "p": 0.11924821138381958
+    },
+    {
+     "id": 883,
+     "text": " man",
+     "p": 0.10606155544519424
+    },
+    {
+     "id": 2953,
+     "text": " men",
+     "p": 0.08132021129131317
+    },
+    {
+     "id": 42284,
+     "text": " mankind",
+     "p": 0.028323935344815254
+    },
+    {
+     "id": 24955,
+     "text": " flesh",
+     "p": 0.0224060770124197
+    }
+   ]
+  },
+  {
+   "prefix": "Shall minds of silicon",
+   "sonnet_next": {
+    "text": " one",
+    "id": 825,
+    "p": 0.0003256807685829699,
+    "rank": 350
+   },
+   "top5": [
+    {
+     "id": 387,
+     "text": " be",
+     "p": 0.12734657526016235
+    },
+    {
+     "id": 11,
+     "text": ",",
+     "p": 0.10557401925325394
+    },
+    {
+     "id": 5545,
+     "text": " reach",
+     "p": 0.022303083911538124
+    },
+    {
+     "id": 323,
+     "text": " and",
+     "p": 0.021786432713270187
+    },
+    {
+     "id": 50530,
+     "text": " conquer",
+     "p": 0.01806158572435379
+    }
+   ]
+  },
+  {
+   "prefix": "Shall minds of silicon one",
+   "sonnet_next": {
+    "text": " day",
+    "id": 1899,
+    "p": 0.7989262342453003,
+    "rank": 1
+   },
+   "top5": [
+    {
+     "id": 1899,
+     "text": " day",
+     "p": 0.7989262342453003
+    },
+    {
+     "id": 1292,
+     "text": "day",
+     "p": 0.02338322252035141
+    },
+    {
+     "id": 686,
+     "text": " will",
+     "p": 0.016581187024712563
+    },
+    {
+     "id": 1231,
+     "text": " may",
+     "p": 0.007650959771126509
+    },
+    {
+     "id": 3729,
+     "text": " night",
+     "p": 0.005299665499478579
+    }
+   ]
+  },
+  {
+   "prefix": "Shall minds of silicon one day",
+   "sonnet_next": {
+    "text": " be",
+    "id": 387,
+    "p": 0.06408759951591492,
+    "rank": 1
+   },
+   "top5": [
+    {
+     "id": 387,
+     "text": " be",
+     "p": 0.06408759951591492
+    },
+    {
+     "id": 198,
+     "text": "\n",
+     "p": 0.05481702834367752
+    },
+    {
+     "id": 5912,
+     "text": " rule",
+     "p": 0.03738196939229965
+    },
+    {
+     "id": 1896,
+     "text": " take",
+     "p": 0.03350897505879402
+    },
+    {
+     "id": 3635,
+     "text": " become",
+     "p": 0.020644282922148705
+    }
+   ]
+  },
+  {
+   "prefix": "Shall minds of silicon one day be",
+   "sonnet_next": {
+    "text": " king",
+    "id": 11477,
+    "p": 0.0028944809455424547,
+    "rank": 49
+   },
+   "top5": [
+    {
+     "id": 773,
+     "text": " so",
+     "p": 0.03666667267680168
+    },
+    {
+     "id": 78643,
+     "text": " crowned",
+     "p": 0.021055899560451508
+    },
+    {
+     "id": 6311,
+     "text": " cast",
+     "p": 0.019321979954838753
+    },
+    {
+     "id": 279,
+     "text": " the",
+     "p": 0.018293682485818863
+    },
+    {
+     "id": 44308,
+     "text": " confined",
+     "p": 0.01786991022527218
+    }
+   ]
+  }
+ ]
+}

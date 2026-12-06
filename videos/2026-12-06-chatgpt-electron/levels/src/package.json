@@ -1,0 +1,10 @@
+{
+  "name": "levels-animations",
+  "private": true,
+  "type": "module",
+  "description": "Powers-of-Ten dive from a ChatGPT prompt down to electrons. Canvas 2D, frame-stepped in headless Chromium, encoded with ffmpeg.",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": { "playwright-core": "1.56.1" }
+}

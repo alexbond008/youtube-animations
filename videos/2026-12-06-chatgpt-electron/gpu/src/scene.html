@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="head.css"></head>
+<body><canvas id="c"></canvas>
+<script src="lib.js"></script>
+<script>
+// Loads <scene>.js named by ?s=<scene>. Each scene defines T (beats), DURATION and draw(t).
+const s = new URLSearchParams(location.search).get('s');
+const sc = document.createElement('script'); sc.src = s + '.js';
+sc.onload = () => { window.DURATION = DURATION; window.ready = fontsReady().then(() => { if (window.init) init(); window.render = (t) => { frame(t); }; return true; }); };
+document.body.appendChild(sc);
+</script></body></html>

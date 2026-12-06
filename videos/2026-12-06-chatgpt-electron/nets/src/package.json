@@ -1,0 +1,11 @@
+{
+  "name": "nets-animations",
+  "private": true,
+  "description": "Neural-net concept animations (canvas, frame-stepped headless Chromium -> ffmpeg)",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": {
+    "playwright-core": "^1.50.0",
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/jetbrains-mono": "^5.0.0"
+  }
+}

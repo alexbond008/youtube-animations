@@ -834,5 +834,85 @@
     "render_bytes": 3187411
    }
   ]
+ },
+ {
+  "slug": "chatgpt-electron",
+  "folder": "2026-12-06-chatgpt-electron",
+  "title": "How ChatGPT Works, Down to the Electron",
+  "date": "2026-12-06",
+  "yt": "",
+  "blurb": "One prompt followed 7 levels down: real tokenizer IDs and next-token probabilities, the Attention paper, neural nets and matrix maths, CPU vs GPU, a systolic array, gates to a CMOS NAND, nMOS electrons, and ~10^19 electrons per token.",
+  "held": [],
+  "animations": [
+   {
+    "name": "gpu",
+    "title": "why GPUs run AI: CPU vs GPU, parallel tiles, frames are matrices, same maths, ASIC systolic array",
+    "preview": "gpu.gif",
+    "renders": [
+     "asic_systolic_1080p.mp4",
+     "cpu_vs_gpu_1080p.mp4",
+     "frames_matrices_1080p.mp4",
+     "parallel_tiles_1080p.mp4",
+     "same_maths_1080p.mp4"
+    ],
+    "render_bytes": 8333377
+   },
+   {
+    "name": "levels",
+    "title": "Powers-of-Ten dive from a ChatGPT prompt down to electrons (and back), plus the electrons-per-token closing stat",
+    "preview": "levels.gif",
+    "renders": [
+     "electron_stat_1080p.mp4",
+     "zoom_down_1080p.mp4",
+     "zoom_down_notext_1080p.mp4",
+     "zoom_up_1080p.mp4",
+     "zoom_up_notext_1080p.mp4"
+    ],
+    "render_bytes": 2733053
+   },
+   {
+    "name": "lm",
+    "title": "how a language model writes: chat stream, real tokens + IDs, real next-token probabilities, the Transformer & AlexNet papers, iambic scansion",
+    "preview": "lm.gif",
+    "renders": [
+     "alexnet_card_1080p.mp4",
+     "attention_paper_1080p.mp4",
+     "hook_chat_1080p.mp4",
+     "iambic_1080p.mp4",
+     "next_token_1080p.mp4",
+     "sonnet_stream_1080p.mp4",
+     "tokenizer_1080p.mp4"
+    ],
+    "render_bytes": 6835247
+   },
+   {
+    "name": "logic",
+    "title": "from one GPU core down to gates, adders, CMOS NAND and the electrons in an nMOS channel",
+    "preview": "logic.gif",
+    "renders": [
+     "binary_multiply_1080p.mp4",
+     "cmos_switch_1080p.mp4",
+     "gates_adder_1080p.mp4",
+     "into_core_1080p.mp4",
+     "nmos_electrons_1080p.mp4"
+    ],
+    "render_bytes": 2133983
+   },
+   {
+    "name": "nets",
+    "title": "how a neural network computes: layers, y = σ(Wx + b), real embeddings, training, the hidden-layer chaos",
+    "preview": "nets.gif",
+    "renders": [
+     "embeddings_1080p.mp4",
+     "hidden_chaos_1080p.mp4",
+     "matmul_layer_1080p.mp4",
+     "nn_activation_1080p.mp4",
+     "nn_layers_1080p.mp4",
+     "nn_linear_1080p.mp4",
+     "training_loop_1080p.mp4"
+    ],
+    "render_bytes": 1972203
+   }
+  ]
  }
 ]
