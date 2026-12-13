@@ -914,5 +914,67 @@
     "render_bytes": 1972203
    }
   ]
+ },
+ {
+  "slug": "ai-viz",
+  "folder": "2026-12-13-ai-viz",
+  "title": "AI Can Now Visualise ANYTHING in Engineering",
+  "date": "2026-12-13",
+  "yt": "",
+  "blurb": "Real runs of the open-source Anatomy skill (github.com/wheresryan22/anatomy, MIT, by Ryan @wheresryan22) on four engineering prompts: a UK grid + transformer, a DC motor, a PID robot arm, plus the flat textbook 'before' shots.",
+  "held": [
+   "p4_gnn_repo",
+   "anatomy_repo"
+  ],
+  "animations": [
+   {
+    "name": "p1_transformer",
+    "title": "Anatomy run for the transformer prompt: Fig 1 inside a transformer, Fig 2 power station to plug",
+    "preview": "p1_transformer.gif",
+    "renders": [
+     "p1_grid_build_1080p.mp4",
+     "p1_grid_tour_1080p.mp4",
+     "p1_grid_wide_1080p.mp4",
+     "p1_transformer_build_1080p.mp4",
+     "p1_transformer_tour_1080p.mp4",
+     "p1_transformer_wide_1080p.mp4"
+    ],
+    "render_bytes": 929035
+   },
+   {
+    "name": "p2_dc_motor",
+    "title": "Anatomy run: a half-sectioned DC motor on a bench base that spins, shows its current path, and comes apart",
+    "preview": "p2_dc_motor.gif",
+    "renders": [
+     "p2_dc_motor_build_1080p.mp4",
+     "p2_dc_motor_tour_1080p.mp4",
+     "p2_dc_motor_wide_1080p.mp4"
+    ],
+    "render_bytes": 439387
+   },
+   {
+    "name": "p3_robot_arm",
+    "title": "a SCARA arm joint and its PID loop, built as one bench rig that runs in sync",
+    "preview": "p3_robot_arm.gif",
+    "renders": [
+     "p3_robot_arm_build_1080p.mp4",
+     "p3_robot_arm_tour_1080p.mp4",
+     "p3_robot_arm_wide_1080p.mp4"
+    ],
+    "render_bytes": 194824
+   },
+   {
+    "name": "textbook",
+    "title": "flat textbook-style \"before\" shots",
+    "preview": "textbook.gif",
+    "renders": [
+     "control_textbook_1080p.mp4",
+     "matplotlib_plot_1080p.mp4",
+     "motor_textbook_1080p.mp4",
+     "transformer_textbook_1080p.mp4"
+    ],
+    "render_bytes": 950969
+   }
+  ]
  }
 ]

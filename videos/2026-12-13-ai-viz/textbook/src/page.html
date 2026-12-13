@@ -1,0 +1,290 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Flat "textbook page" before-shots. One scene per load: page.html?s=transformer|motor|control|plot
+     window.draw(t) renders time t (seconds). Generic content only: no real books, publishers or authors. -->
+<style>
+@font-face { font-family: "InterLocal"; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); font-weight: 600; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #EDEAE2; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+.serif { font-family: "STIX Two Text", "Times New Roman", Times, serif; color: #262522; }
+svg text { font-family: "STIX Two Text", "Times New Roman", Times, serif; fill: #262522; }
+math { font-family: "STIX Two Math", "STIX Two Text", "Times New Roman", serif; color: #1e1d1a; }
+.abs { position: absolute; }
+.ink { stroke: #1e1d1a; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.thin { stroke-width: 2; }
+.inkfill { fill: #1e1d1a; stroke: none; }
+.pencil { stroke: #4e5156; stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: .78; filter: url(#rough); mix-blend-mode: multiply; }
+#grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; mix-blend-mode: multiply; pointer-events: none; }
+.eqno { font-size: 34px; }
+</style></head>
+<body><div id="stage"></div>
+<script>
+// ---------------------------------------------------------------- helpers
+const E = { out: t => 1 - Math.pow(1 - t, 3), io: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, lin: t => t,
+  sine: t => -(Math.cos(Math.PI * t) - 1) / 2 };
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const pr = (t, a, b, e = 'out') => E[e](cl((t - a) / (b - a), 0, 1));
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const scene = new URLSearchParams(location.search).get('s') || 'transformer';
+const stage = document.getElementById('stage');
+
+// italic letter with an italic subscript, as SVG tspans
+const vs = (L, s, fs) => `<tspan font-style="italic">${L}</tspan><tspan font-style="italic" font-size="${Math.round(fs * .66)}" dy="${Math.round(fs * .22)}">${s}</tspan><tspan dy="${-Math.round(fs * .22)}"></tspan>`;
+const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 30}" text-anchor="${o.a || 'start'}" ${o.it ? 'font-style="italic"' : ''} ${o.b ? 'font-weight="700"' : ''} ${o.fade ? `data-fade="${o.fade}"` : ''} ${o.extra || ''}>${s}</text>`;
+// filled arrowhead with its tip at (x,y) pointing along angle a (deg)
+function head(x, y, a, s = 16) { const r = a * Math.PI / 180, c = Math.cos(r), n = Math.sin(r), w = s * .42;
+  const bx = x - c * s, by = y - n * s; return `<path class="inkfill" d="M${x},${y} L${bx - n * w},${by + c * w} L${bx + n * w},${by - c * w} Z"/>`; }
+// hand-drawn pencil stroke through points (Catmull-Rom, jittered)
+function pencil(pts, seed = 1, j = 2.2) { const R = rng(seed); const p = pts.map(([x, y]) => [x + (R() - .5) * j, y + (R() - .5) * j]);
+  let d = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < p.length - 1; i++) { const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`; }
+  return d; }
+const line = (x0, y0, x1, y1, n = 8) => Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]);
+const ellipsePts = (cx, cy, rx, ry, a0, a1, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+// pencil "?" glyph (hook + dot) centred at (x,y), scale k
+const qmark = (x, y, k = 1) => [pencil([[-14, -22], [-12, -34], [0, -40], [14, -36], [18, -24], [12, -12], [2, -6], [0, 4], [0, 10]].map(([a, b]) => [x + a * k, y + b * k]), 11, 1.2),
+  pencil(ellipsePts(x, y + 24 * k, 2.6 * k, 2.6 * k, 0, Math.PI * 2, 10), 12, .6)];
+
+const DEFS = `<defs>
+  <filter id="rough" x="-10%" y="-30%" width="120%" height="160%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="9" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.2 1.7" result="ga"/>
+    <feComposite in="d" in2="ga" operator="in"/>
+  </filter>
+</defs>`;
+
+// running head + page number (present from frame 0 so a cut-in never shows a blank page)
+const header = (left, num) => `${T(150, 86, left, { fs: 26, it: true })}${T(1770, 86, num, { fs: 26, a: 'end' })}
+  <line x1="150" y1="104" x2="1770" y2="104" stroke="#3a3936" stroke-width="1.2"/>`;
+const html = (x, y, w, inner, attrs = '', style = '') => `<div class="abs serif" style="left:${x}px;top:${y}px;width:${w}px;${style}" ${attrs}>${inner}</div>`;
+
+// ---------------------------------------------------------------- scenes
+const scenes = {};
+
+// 1 ---------- transformer -------------------------------------------------------------
+scenes.transformer = () => {
+  const pri = Array.from({ length: 7 }, (_, i) => 300 + i * 22), sec = Array.from({ length: 10 }, (_, i) => 286 + i * 18);
+  const arcs = (ys, x0, x1, sag) => ys.map(y => `<path class="ink" d="M${x0},${y} Q${(x0 + x1) / 2},${y + sag * 2} ${x1},${y}"/>`).join('');
+  const svg = `<svg class="abs" width="1920" height="1080" viewBox="0 0 1920 1080">${DEFS}
+    ${header('7.2  The transformer', '231')}
+    <path data-fillfade="0.3,0.75" fill="#cfcabf" fill-rule="evenodd" d="M640,170 H1280 V570 H640 Z M730,260 V480 H1190 V260 Z"/>
+    <g data-draw="0.05,0.45"><rect class="ink" x="640" y="170" width="640" height="400"/><rect class="ink" x="730" y="260" width="460" height="220"/></g>
+    <g data-fade="0.7,1.0"><path class="ink thin" stroke-dasharray="13 9" d="M685,215 H1235 V525 H685 Z"/>${head(975, 215, 0)}${head(945, 525, 180)}${head(1235, 385, 90)}${head(685, 355, -90)}</g>
+    <g data-draw="0.3,0.75">${arcs(pri, 622, 748, 13)}</g>
+    <g data-draw="0.4,0.85">${arcs(sec, 1172, 1298, 12)}</g>
+    <g data-draw="0.55,0.95">
+      <path class="ink" d="M622,300 H507"/><path class="ink" d="M622,432 H507"/><circle class="ink" cx="500" cy="300" r="7"/><circle class="ink" cx="500" cy="432" r="7"/>
+      <path class="ink" d="M1298,286 H1393"/><path class="ink" d="M1298,448 H1393"/><circle class="ink" cx="1400" cy="286" r="7"/><circle class="ink" cx="1400" cy="448" r="7"/>
+      <path class="ink thin" d="M655,190 L600,148"/>
+    </g>
+    <g data-fade="0.75,1.1">
+      ${T(482, 312, '+', { fs: 34, a: 'end' })}${T(482, 380, vs('V', 'p', 44), { fs: 44, a: 'end' })}${T(482, 446, '−', { fs: 34, a: 'end' })}
+      ${T(1418, 298, '+', { fs: 34 })}${T(1418, 380, vs('V', 's', 44), { fs: 44 })}${T(1418, 462, '−', { fs: 34 })}
+      ${T(960, 320, 'Φ', { fs: 40, a: 'middle', it: true })}
+      ${T(592, 146, 'Laminated iron core', { fs: 28, a: 'end' })}
+      ${T(685, 618, 'Primary winding', { fs: 28, a: 'middle' })}${T(685, 654, vs('N', 'p', 28) + ' turns', { fs: 28, a: 'middle' })}
+      ${T(1235, 618, 'Secondary winding', { fs: 28, a: 'middle' })}${T(1235, 654, vs('N', 's', 28) + ' turns', { fs: 28, a: 'middle' })}
+    </g>
+    <g data-fade="0.85,1.15">${T(960, 726, '<tspan font-weight="700">Fig. 7.3</tspan>  The ideal transformer.', { fs: 32, a: 'middle' })}</g>
+    <path class="pencil" data-draw="1.45,2.45" d="${pencil(line(808, 992, 1118, 987, 10), 4, 2.6)}"/>
+    <path class="pencil" data-draw="2.5,3.1" d="${pencil(line(1104, 999, 826, 1001, 10), 5, 2.6)}"/>
+    <g data-pop="3.5">
+      <path d="M1512,150 H1618 Q1644,150 1644,176 V226 Q1644,252 1618,252 H1530 L1478,290 L1496,252 Q1486,252 1486,226 V176 Q1486,150 1512,150 Z" fill="#e0ddd4" stroke="#8b8a86" stroke-width="2.5" stroke-linejoin="round"/>
+      <text x="1565" y="227" font-size="76" text-anchor="middle" font-weight="700" style="fill:#5e5c57" data-pulse="3.95">?</text>
+    </g>
+  </svg>`;
+  const eq = `<math display="block" style="font-size:68px"><mfrac><msub><mi>V</mi><mi>p</mi></msub><msub><mi>V</mi><mi>s</mi></msub></mfrac><mo>=</mo><mfrac><msub><mi>N</mi><mi>p</mi></msub><msub><mi>N</mi><mi>s</mi></msub></mfrac></math>`;
+  return svg.replace('</svg>', '') + '</svg>' +
+    html(330, 768, 1260, 'For an ideal transformer with no losses, the ratio of the terminal voltages equals the turns ratio:', 'data-wipe="0.9,1.2"', 'font-size:30px;line-height:1.3;padding-right:12px') +
+    html(560, 818, 800, eq, 'data-wipe="1.0,1.35"', 'text-align:center') +
+    html(1500, 862, 120, '(7.12)', 'data-fade="1.15,1.35"', 'font-size:34px;text-align:right');
+};
+
+// 2 ---------- brushed DC motor (oblique line drawing) ----------------------------------
+scenes.motor = () => {
+  // flat front-view schematic: pole pieces with concave faces, rectangular coil, split ring below, brushes, terminals
+  const rc = [960, 640], rO = 52, rI = 33, gap = 9;
+  const annulus = (a0, a1) => { const r = d => d * Math.PI / 180, q = (rr, a) => [rc[0] + rr * Math.cos(r(a)), rc[1] - rr * Math.sin(r(a))];
+    const f = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`, o0 = q(rO, a0), o1 = q(rO, a1), i1 = q(rI, a1), i0 = q(rI, a0);
+    return `M${f(o0)} A${rO},${rO} 0 0 1 ${f(o1)} L${f(i1)} A${rI},${rI} 0 0 0 ${f(i0)} Z`; };
+  // left half spans 90+gap .. 270-gap going counter-clockwise -> draw with sweep 0 via reversed angles
+  const halfL = annulus(270 - gap, 90 + gap), halfR = annulus(90 - gap, -90 + gap);
+  const magN = 'M380,190 H580 V300 A200,200 0 0,0 580,520 V630 H380 Z', magS = 'M1540,190 H1340 V300 A200,200 0 0,1 1340,520 V630 H1540 Z';
+  const coil = 'M932,600 V500 H700 V250 H1220 V500 H988 V600';
+  const field = [300, 410, 520].map(y => { const x0 = y === 410 ? 640 : 588, x1 = y === 410 ? 1280 : 1332;
+    return `<path class="ink thin" stroke-dasharray="11 8" d="M${x0},${y} H${x1}"/>${head(x1 + 2, y, 0, 14)}`; }).join('');
+  const brL = [rc[0] - rO - 86, rc[1] - 14], brR = [rc[0] + rO + 2, rc[1] - 14];
+  const svg = `<svg class="abs" width="1920" height="1080" viewBox="0 0 1920 1080">${DEFS}
+    ${header('9.1  The d.c. motor', '287')}
+    <g data-fillfade="0.25,0.65"><path d="${magN}" fill="#d3cfc5"/><path d="${magS}" fill="#d3cfc5"/></g>
+    <g data-draw="0.0,0.4"><path class="ink" d="${magN}"/><path class="ink" d="${magS}"/></g>
+    <g data-fade="0.75,1.0">${field}</g>
+    <g data-draw="0.3,0.75"><path class="ink" stroke-width="4.5" d="${coil}"/></g>
+    <g data-fade="0.65,0.95">${head(700, 360, -90, 18)}${head(980, 250, 0, 18)}${head(1220, 400, 90, 18)}</g>
+    <path data-fillfade="0.55,0.9" fill="#c9c4b9" d="${halfL} ${halfR}"/>
+    <g data-draw="0.5,0.85"><path class="ink" stroke-width="2.6" d="${halfL}"/><path class="ink" stroke-width="2.6" d="${halfR}"/></g>
+    <g data-draw="0.6,0.95">
+      <rect class="ink" x="${brL[0]}" y="${brL[1]}" width="84" height="28" fill="#a7a398" stroke-width="2.6"/>
+      <rect class="ink" x="${brR[0]}" y="${brR[1]}" width="84" height="28" fill="#a7a398" stroke-width="2.6"/>
+      <path class="ink thin" d="M${brL[0]},${rc[1]} H620 V762"/><path class="ink thin" d="M${brR[0] + 84},${rc[1]} H1300 V762"/>
+      <circle class="ink" cx="620" cy="770" r="8"/><circle class="ink" cx="1300" cy="770" r="8"/>
+    </g>
+    <g data-draw="0.55,0.9"><path class="ink thin" stroke-dasharray="26 7 4 7" d="M960,212 V232 M960,520 V570"/></g>
+    <g data-draw="0.7,1.0">
+      <path class="ink thin" d="M1180,250 L1228,176"/>
+      <path class="ink thin" d="M${brL[0] + 30},${brL[1]} L${brL[0] - 10},562"/>
+      <path class="ink thin" d="M972,${rc[1] + rO + 4} L972,752"/>
+    </g>
+    <g data-fade="0.8,1.15">
+      ${T(470, 450, 'N', { fs: 92, a: 'middle', b: true })}${T(1450, 450, 'S', { fs: 92, a: 'middle', b: true })}
+      ${T(480, 672, 'Field magnet', { fs: 28, a: 'middle' })}${T(1440, 672, 'Field magnet', { fs: 28, a: 'middle' })}
+      ${T(1234, 170, 'Armature coil', { fs: 28 })}
+      ${T(960, 202, 'Axle', { fs: 28, a: 'middle' })}
+      ${T(brL[0] - 14, 556, 'Carbon brush', { fs: 28, a: 'end' })}
+      ${T(972, 786, 'Split-ring commutator', { fs: 28, a: 'middle' })}
+      ${T(596, 783, '+', { fs: 42, a: 'end' })}${T(1324, 783, '−', { fs: 42 })}
+      ${T(1312, 510, 'B', { fs: 34, it: true, a: 'end' })}${T(668, 366, 'I', { fs: 34, it: true, a: 'end' })}
+    </g>
+    <g data-fade="0.85,1.15">${T(960, 866, '<tspan font-weight="700">Fig. 9.1</tspan>  Simple d.c. motor.', { fs: 32, a: 'middle' })}</g>
+    <path class="pencil" data-draw="1.45,3.35" d="${pencil(ellipsePts(rc[0] + 2, rc[1] + 2, 165, 84, -2.3, -2.3 + Math.PI * 2.12, 34), 21, 3.5)}"/>
+    <g id="curl"></g>
+  </svg>`;
+  return svg +
+    html(330, 900, 1260, 'The split-ring commutator reverses the current in the coil every half turn, so the torque on the coil always acts in the same direction.', 'data-wipe="0.95,1.3"', 'font-size:30px;line-height:1.35;padding-right:12px');
+};
+// page corner lifts a little (damped flutter), bottom-right
+function curl(t) { const el = document.getElementById('curl'); if (!el) return;
+  const u = t < 3.6 ? 0 : (t - 3.6); const s = u <= 0 ? 0 : 26 * (1 - Math.exp(-u * 2.2)) * (0.74 + 0.26 * Math.cos(u * 3.4) * Math.exp(-u * .55));
+  if (s < 0.5) { el.innerHTML = ''; return; }
+  const X = 1920, Y = 1080, a = s * 1.0, b = s * 1.25;
+  el.innerHTML = `<path d="M${X - a * 1.9},${Y} L${X},${Y - b * 1.9} L${X},${Y} Z" fill="#4a4740"/>
+    <path d="M${X - a * 1.9},${Y} Q${X - a * 1.25},${Y - b * .55} ${X - a * .9},${Y - b * .95} Q${X - a * .5},${Y - b * 1.3} ${X},${Y - b * 1.9} Z" fill="#dcd8ce" stroke="#b9b4a8" stroke-width="1"/>
+    <path d="M${X - a * 1.9},${Y} Q${X - a * 1.3},${Y - b * .6} ${X},${Y - b * 1.9}" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="5" style="filter:blur(3px)"/>`; }
+
+// 3 ---------- control: block diagram, then state space, then PID -----------------------
+scenes.control = () => {
+  const yM = 290, yF = 450, sj = [430, yM];
+  const blk = (x, y, w, h, lab) => `<rect class="ink" x="${x}" y="${y - h / 2}" width="${w}" height="${h}" fill="#EDEAE2"/>`;
+  const svg = `<svg class="abs" width="1920" height="1080" viewBox="0 0 1920 1080">${DEFS}
+    ${header('6.3  Feedback control systems', '164')}
+    <g data-draw="0.0,0.35"><path class="ink" d="M250,${yM} H${sj[0] - 32}"/>${head(sj[0] - 30, yM, 0)}<circle class="ink" cx="${sj[0]}" cy="${yM}" r="30"/>
+      <path class="ink thin" d="M${sj[0] - 21},${yM - 21} L${sj[0] + 21},${yM + 21} M${sj[0] + 21},${yM - 21} L${sj[0] - 21},${yM + 21}"/></g>
+    <g data-draw="0.2,0.55"><path class="ink" d="M${sj[0] + 30},${yM} H588"/>${head(590, yM, 0)}${blk(590, yM, 220, 110)}</g>
+    <g data-draw="0.4,0.75"><path class="ink" d="M810,${yM} H978"/>${head(980, yM, 0)}${blk(980, yM, 220, 110)}</g>
+    <g data-draw="0.6,0.9"><path class="ink" d="M1200,${yM} H1588"/>${head(1590, yM, 0)}<circle class="inkfill" cx="1400" cy="${yM}" r="7"/></g>
+    <g data-draw="0.7,1.05"><path class="ink" d="M1400,${yM} V${yF} H1022"/>${head(1020, yF, 180)}${blk(800, yF, 220, 100)}<path class="ink" d="M800,${yF} H${sj[0]} V${yM + 32}"/>${head(sj[0], yM + 30, -90)}</g>
+    <g data-fade="0.35,0.8">
+      ${T(240, yM - 22, '<tspan font-style="italic">R</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 40 })}
+      ${T(sj[0] - 50, yM - 30, '+', { fs: 36, a: 'middle' })}${T(sj[0] - 34, yM + 70, '−', { fs: 44, a: 'end' })}
+      ${T(515, yM - 22, '<tspan font-style="italic">E</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 36, a: 'middle' })}
+      ${T(700, yM + 15, '<tspan font-style="italic">C</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 46, a: 'middle' })}${T(700, yM - 72, 'Controller', { fs: 28, a: 'middle' })}
+      ${T(895, yM - 22, '<tspan font-style="italic">U</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 36, a: 'middle' })}
+      ${T(1090, yM + 15, '<tspan font-style="italic">G</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 46, a: 'middle' })}${T(1090, yM - 72, 'Plant', { fs: 28, a: 'middle' })}
+      ${T(1610, yM + 12, '<tspan font-style="italic">Y</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 40 })}
+      ${T(910, yF + 15, '<tspan font-style="italic">H</tspan>(<tspan font-style="italic">s</tspan>)', { fs: 46, a: 'middle' })}${T(910, yF + 86, 'Sensor', { fs: 28, a: 'middle' })}
+    </g>
+    <g data-fade="0.8,1.1">${T(960, 600, '<tspan font-weight="700">Fig. 6.4</tspan>  Closed-loop system with negative feedback.', { fs: 32, a: 'middle' })}</g>
+    <path class="pencil" data-draw="2.6,3.7" d="${pencil([[612, 972], [700, 968], [800, 971], [900, 967], [1000, 970], [1100, 966], [1200, 969], [1290, 965], [1360, 968]], 31, 3)}"/>
+    <path class="pencil" data-draw="3.75,4.25" d="${pencil([[1342, 980], [1200, 982], [1050, 979], [900, 983], [750, 980], [630, 984]], 32, 3)}"/>
+    <g data-pulse="4.75">
+      <path class="pencil" data-draw="4.3,4.6" d="${qmark(1250, 712, 1.25)[0]}"/>
+      <path class="pencil" data-draw="4.62,4.72" d="${qmark(1250, 712, 1.25)[1]}" style="stroke-width:7"/>
+    </g>
+  </svg>`;
+  const xdot = '<mover accent="true"><mi>x</mi><mo>˙</mo></mover>';
+  const ss1 = `<math style="font-size:56px">${xdot}<mo>=</mo><mi>A</mi><mi>x</mi><mo>+</mo><mi>B</mi><mi>u</mi></math>`;
+  const ss2 = `<math style="font-size:56px"><mi>y</mi><mo>=</mo><mi>C</mi><mi>x</mi><mo>+</mo><mi>D</mi><mi>u</mi></math>`;
+  const pid = `<math display="block" style="font-size:58px"><mi>u</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi>K</mi><mi>p</mi></msub><mi>e</mi><mo>+</mo><msub><mi>K</mi><mi>i</mi></msub><mo largeop="true">∫</mo><mi>e</mi><mspace width="0.17em"/><mi>d</mi><mi>t</mi><mo>+</mo><msub><mi>K</mi><mi>d</mi></msub><mspace width="0.12em"/><mfrac><mrow><mi>d</mi><mi>e</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac></math>`;
+  return svg +
+    html(250, 642, 560, 'State-space model:', 'data-fade="1.1,1.35"', 'font-size:30px;font-style:italic') +
+    html(700, 636, 600, ss1, 'data-wipe="1.15,1.5"', 'padding-right:20px') + html(1500, 638, 120, '(6.7)', 'data-fade="1.3,1.5"', 'font-size:34px;text-align:right') +
+    html(700, 716, 600, ss2, 'data-wipe="1.35,1.7"', 'padding-right:20px') + html(1500, 720, 120, '(6.8)', 'data-fade="1.5,1.7"', 'font-size:34px;text-align:right') +
+    html(250, 862, 560, 'PID control law:', 'data-fade="1.65,1.9"', 'font-size:30px;font-style:italic') +
+    html(560, 820, 900, pid, 'data-wipe="1.7,2.2"', 'text-align:center') + html(1500, 860, 120, '(6.9)', 'data-fade="2.0,2.2"', 'font-size:34px;text-align:right');
+};
+
+// 4 ---------- matplotlib figure inside a generic dark window ----------------------------
+let META = null, figImg = null;
+const PLOT_DIR = new URLSearchParams(location.search).get('plotdir') || '.plot/';
+const WIN = { x: 152, y: 84, w: 1616, title: 46, fig: 801, tool: 58 };
+scenes.plot = () => {
+  const icon = (i, d) => `<g transform="translate(${28 + i * 64},${WIN.tool / 2})"><path d="${d}" fill="none" stroke="#cfd0d4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const icons = [
+    'M-11,1 L0,-10 L11,1 M-7,-2 V10 H7 V-2', 'M10,0 H-9 M-2,-7 L-9,0 L-2,7', 'M-10,0 H9 M2,-7 L9,0 L2,7',
+    'M0,-11 V11 M-11,0 H11 M-4,-7 L0,-11 L4,-7 M-4,7 L0,11 L4,7 M-7,-4 L-11,0 L-7,4 M7,-4 L11,0 L7,4',
+    'M-3,-3 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 M2,2 L10,10', 'M-10,-6 H10 M-10,0 H10 M-10,6 H10 M-4,-9 V-3 M4,-3 V3 M-2,3 V9',
+    'M-9,-9 H6 L9,-6 V9 H-9 Z M-5,-9 V-3 H4 V-9 M-5,9 V3 H5 V9'].map((d, i) => icon(i, d)).join('');
+  const H = WIN.title + WIN.fig + WIN.tool;
+  return `<div class="abs" style="inset:0;background:#25262a"></div>
+  <div id="win" class="abs" style="left:${WIN.x}px;top:${WIN.y}px;width:${WIN.w}px;height:${H}px;background:#2f3034;border-radius:10px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);border:1px solid #3c3d42;box-sizing:border-box;transform-origin:50% 50%">
+    <div class="abs" style="left:0;top:0;width:100%;height:${WIN.title}px;background:#222326;font:600 21px InterLocal,'Helvetica Neue',Arial,sans-serif;color:#d8d9dc;display:flex;align-items:center;justify-content:center">Figure 1</div>
+    <svg class="abs" style="right:14px;top:0" width="130" height="${WIN.title}"><g fill="none" stroke="#9fa1a6" stroke-width="2"><path d="M12,23 H28"/><rect x="58" y="15" width="15" height="15"/><path d="M104,15 L118,29 M118,15 L104,29"/></g></svg>
+    <div class="abs" style="left:8px;top:${WIN.title}px;width:${WIN.w - 18}px;height:${WIN.fig}px;background:#fff"><img id="fig" style="display:block;width:1598px;height:799px"></div>
+    <div class="abs" style="left:0;top:${WIN.title + WIN.fig}px;width:100%;height:${WIN.tool}px;background:#2f3034;border-top:1px solid #3c3d42">
+      <svg class="abs" style="left:4px;top:0" width="480" height="${WIN.tool}">${icons}</svg>
+      <div id="status" class="abs" style="right:24px;top:0;height:${WIN.tool}px;display:flex;align-items:center;font:600 22px InterLocal,'Helvetica Neue',Arial,sans-serif;color:#e3e4e7"></div>
+    </div>
+  </div>
+  <svg id="cursor" class="abs" width="34" height="46" viewBox="0 0 34 46" style="left:0;top:0;display:none"><path d="M2,2 L2,36 L10.5,28 L16.5,42 L22,39.6 L16,26 L27.5,26 Z" fill="#111" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
+};
+async function drawPlot(t) {
+  if (!META) META = await (await fetch(PLOT_DIR + 'meta.json')).json();
+  const f = Math.round(t * META.fps), fi = Math.min(f, META.lastDrawFrame);
+  const img = document.getElementById('fig'), src = PLOT_DIR + `p_${String(fi).padStart(4, '0')}.png`;
+  if (img.getAttribute('src') !== src) { img.src = src; await img.decode(); }
+  const u = pr(t, 0, .33); const w = document.getElementById('win');
+  w.style.opacity = u; w.style.transform = `scale(${0.97 + 0.03 * u})`;
+  const c = META.cursor[Math.min(f, META.cursor.length - 1)], cur = document.getElementById('cursor');
+  if (c) { cur.style.display = 'block'; cur.style.left = (WIN.x + 8 + c.x - 2) + 'px'; cur.style.top = (WIN.y + WIN.title + c.y - 2) + 'px'; }
+  else cur.style.display = 'none';
+  document.getElementById('status').textContent = c ? c.status : '';
+}
+
+// ---------------------------------------------------------------- paper grain (static, seeded)
+function paper() {
+  const cv = document.createElement('canvas'); cv.id = 'grain'; cv.width = 1920; cv.height = 1080; const g = cv.getContext('2d');
+  const R = rng(77), im = g.createImageData(1920, 1080), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { const r = R(); const v = 120 + r * 40; d[i] = v; d[i + 1] = v * .97; d[i + 2] = v * .9; d[i + 3] = Math.pow(R(), 3) * 30; }
+  g.putImageData(im, 0, 0);
+  for (let k = 0; k < 14; k++) { const x = R() * 1920, y = R() * 1080, r = 160 + R() * 380, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(150,138,112,0.05)'); gr.addColorStop(1, 'rgba(150,138,112,0)'); g.fillStyle = gr; g.fillRect(0, 0, 1920, 1080); }
+  const v = g.createRadialGradient(960, 540, 420, 960, 540, 1150); v.addColorStop(0, 'rgba(90,82,66,0)'); v.addColorStop(1, 'rgba(90,82,66,0.16)'); g.fillStyle = v; g.fillRect(0, 0, 1920, 1080);
+  const s = g.createLinearGradient(0, 0, 120, 0); s.addColorStop(0, 'rgba(60,54,44,0.20)'); s.addColorStop(1, 'rgba(60,54,44,0)'); g.fillStyle = s; g.fillRect(0, 0, 120, 1080);
+  return cv; }
+
+// ---------------------------------------------------------------- animation engine
+stage.innerHTML = scenes[scene]();
+if (scene !== 'plot') stage.appendChild(paper());
+const GEO = 'path,line,rect,circle,ellipse,polyline,polygon';
+const drawers = [...document.querySelectorAll('[data-draw]')].map(g => {
+  const [a, b] = g.dataset.draw.split(',').map(Number);
+  const geos = g.matches(GEO) ? [g] : [...g.querySelectorAll(GEO)];
+  geos.forEach(el => { el.setAttribute('pathLength', '1'); el.style.strokeDasharray = '1 1.02';
+    el._fill = getComputedStyle(el).fill !== 'none' && !el.classList.contains('ink') || el.classList.contains('inkfill'); });
+  return { a, b, geos }; });
+const q = (sel, fn) => [...document.querySelectorAll(sel)].map(fn);
+const fades = q('[data-fade]', el => ({ el, r: el.dataset.fade.split(',').map(Number) }));
+const fillfades = q('[data-fillfade]', el => ({ el, r: el.dataset.fillfade.split(',').map(Number) }));
+const wipes = q('[data-wipe]', el => ({ el, r: el.dataset.wipe.split(',').map(Number) }));
+const pops = q('[data-pop]', el => { el.style.transformBox = 'fill-box'; el.style.transformOrigin = '30% 100%'; return { el, t0: +el.dataset.pop }; });
+const pulses = q('[data-pulse]', el => ({ el, t0: +el.dataset.pulse }));
+
+window.draw = async (t) => {
+  if (scene === 'plot') return drawPlot(t);
+  for (const { a, b, geos } of drawers) {
+    const n = geos.length, s = b - a, L = n > 1 ? s * .45 : s;
+    geos.forEach((el, i) => { const st = n > 1 ? a + (s - L) * i / (n - 1) : a, u = pr(t, st, st + L, el.classList.contains('pencil') ? 'sine' : 'out');
+      el.style.strokeDashoffset = 1 - u; el.style.visibility = u <= 0 ? 'hidden' : 'visible';
+      if (el._fill) el.style.fillOpacity = pr(t, st + L * .5, st + L); }); }
+  for (const { el, r } of fades) el.style.opacity = pr(t, r[0], r[1]);
+  for (const { el, r } of fillfades) el.style.opacity = pr(t, r[0], r[1]);
+  for (const { el, r } of wipes) { const u = pr(t, r[0], r[1], 'io'); el.style.clipPath = `inset(-30px ${((1 - u) * 100).toFixed(2)}% -30px -10px)`; el.style.visibility = u <= 0 ? 'hidden' : 'visible'; }
+  for (const { el, t0 } of pops) { const u = pr(t, t0, t0 + 10 / 29.97); el.style.opacity = u; el.style.transform = `scale(${0.92 + 0.08 * u})`; }
+  for (const { el, t0 } of pulses) el.style.opacity = t < t0 ? 1 : 0.74 + 0.26 * Math.cos(2 * Math.PI * (t - t0) / 1.2);
+  curl(t);
+};
+window.ready = document.fonts.ready.then(() => true);
+</script></body></html>

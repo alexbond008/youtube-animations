@@ -1,0 +1,38 @@
+[
+ [
+  0.5005000000000001,
+  "idle step to 20°"
+ ],
+ [
+  7.007000000000001,
+  "click on the workspace: setpoint -35°"
+ ],
+ [
+  15.215200000000001,
+  "knob drag starts: -35° → 25°"
+ ],
+ [
+  16.049366666666668,
+  "knob drag ends at 25°"
+ ],
+ [
+  24.024,
+  "click: setpoint -10°"
+ ],
+ [
+  32.032000000000004,
+  "knob drag starts: -10° → 30°"
+ ],
+ [
+  32.7327,
+  "knob drag ends at 30°"
+ ],
+ [
+  41.50813333333333,
+  "click: setpoint -30°"
+ ],
+ [
+  48.51513333333334,
+  "click: setpoint 10°"
+ ]
+]
