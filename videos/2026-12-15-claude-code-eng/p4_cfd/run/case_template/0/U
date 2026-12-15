@@ -1,0 +1,10 @@
+FoamFile { version 2.0; format ascii; class volVectorField; object U; }
+#include "../flightConditions"
+dimensions [0 1 -1 0 0 0 0];
+internalField uniform $Uinf;
+boundaryField
+{
+    airfoil      { type noSlip; }
+    farfield     { type freestreamVelocity; freestreamValue uniform $Uinf; value uniform $Uinf; }
+    frontAndBack { type empty; }
+}

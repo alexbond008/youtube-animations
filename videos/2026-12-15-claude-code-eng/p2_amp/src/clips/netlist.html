@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../style.css"><body><div id="stage"></div>
+<script src="../lib.js"></script><script src="../data.js"></script><script>
+// p2_netlist: schematic (left) -> the real amp.cir types in line by line, each line lighting its component -> "ngspice -b amp.cir" with real output.
+const { C, prog, pop, clamp, esc, f2, schematic, VB, PARTS } = L, stage = document.getElementById('stage'), D = window.DATA;
+window.DUR = 10.2;
+const LINES = D.netlist.filter(l => !l.startsWith('+')).slice(0, 14);      // title comment, 12 components, first .model line
+const T0 = 2.0, STEP = 0.36, TYPE = 0.30, CMD_T = 7.35, CMD = 'ngspice -b amp.cir', OUT_T = 8.25, OUT_STEP = 0.3;
+const lineStart = i => T0 + i * STEP;
+const partOf = l => { const n = l.split(/\s+/)[0]; return PARTS.find(p => p.id === n) ? n : null; };
+function colour(line, n) { // first n chars, token-coloured
+  if (line.startsWith('*')) return `<span style="color:${C.sub}">${esc(line.slice(0, n))}</span>`;
+  const toks = line.match(/\s+|\S+/g); let out = '', used = 0, k = 0, last = toks.filter(x => x.trim()).length - 1;
+  for (const tk of toks) { if (used >= n) break; const part = tk.slice(0, n - used); used += tk.length;
+    if (!tk.trim()) { out += part; continue; }
+    const col = k === 0 ? C.acc : (k === last && !line.startsWith('.') && !/^Q|\(/.test(line)) ? C.blue : C.text; k++;
+    out += `<span style="color:${col};${k === 1 ? 'font-weight:500' : ''}">${esc(part)}</span>`; }
+  return out; }
+const OUT = [D.log.orig.g1k, D.log.orig.g82, D.log.orig.f3, D.log.orig.vmax, 'Fourier analysis for v(out):', '  ' + D.log.orig.thd];
+window.draw = t => {
+  // which line is being typed -> highlight its component
+  let active = -1; LINES.forEach((l, i) => { if (t >= lineStart(i) && t < lineStart(i) + STEP + 0.08) active = i; });
+  const hi = {}; if (active >= 0 && partOf(LINES[active])) hi[partOf(LINES[active])] = C.acc;
+  const done = {}; LINES.forEach((l, i) => { const p = partOf(l); if (p && t >= lineStart(i) + STEP + 0.08) done[p] = 1; });
+  const scan = prog(t, 0.25, 1.75, 'io'), scanA = t < 0.25 ? 0 : t < 1.75 ? 1 : Math.max(0, 1 - (t - 1.75) / 0.2);
+  const code = LINES.map((l, i) => { const u = clamp((t - lineStart(i)) / TYPE); if (u <= 0) return ''; const n = Math.ceil(u * l.length), on = i === active;
+    return `<div style="height:39px;line-height:39px;white-space:pre;overflow:hidden;text-overflow:ellipsis;padding-left:18px;margin-left:-18px;border-left:4px solid ${on ? C.acc : 'transparent'};background:${on ? 'rgba(217,119,87,.13)' : 'none'}">` +
+      `<span style="color:#55555E;display:inline-block;width:44px">${String(i + 1).padStart(2, ' ')}</span>${colour(l, n)}${u < 1 ? `<span style="background:${C.acc};color:${C.acc}">█</span>` : ''}</div>`; }).join('');
+  const term = pop(t, CMD_T - 0.35, 0.3), nc = Math.floor(clamp((t - CMD_T) / (CMD.length / 32)) * CMD.length), running = t > CMD_T + CMD.length / 32;
+  const outs = OUT.map((l, i) => { if (t < OUT_T + i * OUT_STEP) return ''; const a = prog(t, OUT_T + i * OUT_STEP, OUT_T + i * OUT_STEP + 0.15);
+    const m = l.match(/THD: [\d.]+ %/); const h = m ? esc(l.slice(0, m.index)) + `<span style="color:${C.acc};font-weight:500">${m[0]}</span>` + esc(l.slice(m.index + m[0].length)) : esc(l).replace(/= +(-?[\d.e+-]+)/, (s, v) => s.replace(v, `<span style="color:${C.green}">${v}</span>`));
+    return `<div style="height:34px;line-height:34px;white-space:pre;overflow:hidden;text-overflow:ellipsis;opacity:${a}">${h}</div>`; }).join('');
+  const blink = Math.floor(t * 2.5) % 2 === 0;
+  stage.innerHTML = `
+    <div class="card" style="left:50px;top:150px;width:860px;height:780px;overflow:hidden">
+      <div style="height:62px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid ${C.line};font-size:26px;font-weight:600;color:${C.sub}" class="mono">schematic.png</div>
+      <svg class="abs" style="left:14px;top:84px" width="${f2(VB.w * 0.85)}" height="${f2(VB.h * 0.85)}" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}">${schematic({ hi, la: () => 1 })}</svg>
+      <div class="abs" style="left:${f2(scan * 860 - 3)}px;top:62px;width:6px;height:718px;background:${C.acc};opacity:${scanA * 0.9};box-shadow:0 0 28px 8px rgba(217,119,87,.55)"></div>
+      <div class="abs" style="left:0;top:62px;width:${f2(scan * 860)}px;height:718px;background:linear-gradient(90deg,rgba(217,119,87,0),rgba(217,119,87,.10));opacity:${scanA}"></div>
+    </div>
+    <div class="card mono" style="left:950px;top:50px;width:920px;height:646px;overflow:hidden;font-size:23px">
+      <div style="height:62px;display:flex;align-items:center;padding:0 28px;border-bottom:1px solid ${C.line};font-size:26px;font-weight:500;color:${C.text}">amp.cir<span style="color:${C.sub};margin-left:18px;font-family:Inter;font-weight:500">netlist</span></div>
+      <div style="padding:16px 12px 0 34px">${code}</div></div>
+    <div class="card mono" style="left:950px;top:716px;width:920px;height:314px;overflow:hidden;font-size:22px;opacity:${term.a};transform:translateY(${f2(16 * (1 - term.a))}px);background:#101013">
+      <div style="height:50px;display:flex;align-items:center;gap:9px;padding:0 22px;border-bottom:1px solid ${C.line}"><i style="width:13px;height:13px;border-radius:50%;background:#3A3A42"></i><i style="width:13px;height:13px;border-radius:50%;background:#3A3A42"></i><i style="width:13px;height:13px;border-radius:50%;background:#3A3A42"></i>
+        <span style="margin-left:14px;color:${C.sub};font-size:21px">terminal</span></div>
+      <div style="padding:10px 24px"><div style="height:36px;line-height:36px;white-space:pre"><span style="color:${C.green}">$ </span><span style="font-weight:500">${esc(CMD.slice(0, nc))}</span>${!running || (t < OUT_T && blink) ? `<span style="background:${C.acc};color:${C.acc}">█</span>` : ''}</div>${outs}</div></div>`;
+};
+draw(0);
+</script>

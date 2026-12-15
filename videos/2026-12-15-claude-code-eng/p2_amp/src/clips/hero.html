@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../style.css"><body><div id="stage"></div>
+<script src="../lib.js"></script><script src="../data.js"></script><script>
+// p2_hero: full-frame Bode curves drawing (as drawn vs fixed) over a scrolling real output waveform whose input level ramps 50 -> 500 mV until it clips.  ?notext=1 -> no text at all.
+const { C, prog, pop, clamp, f2, bodeGeom, bodeFrame, curve, pathEl, dotEl } = L, stage = document.getElementById('stage'), D = window.DATA;
+const NOTEXT = new URLSearchParams(location.search).has('notext');
+window.DUR = 6.0;
+const W = 1800, H = 640, A = bodeGeom(W, H, { yr: [-2, 26], m: NOTEXT ? { l: 24, r: 24, t: 24, b: 24 } : undefined });
+const WY = 880, WH = 150, VMAX = 4.4, T = D.t_ms, L0 = D.orig.levels, n2 = T.length - 1; // 2 periods
+window.draw = t => {
+  const u1 = prog(t, 0.25, 2.1, 'io'), u2 = prog(t, 1.3, 3.1, 'io'), c1 = curve(D.orig.bode.f, D.orig.bode.db, A.x, A.y, u1), c2 = curve(D.fixed.bode.f, D.fixed.bode.db, A.x, A.y, u2);
+  const pulse = 11 + 3 * Math.sin(t * 9);
+  // waveform strip: 6 periods across, scrolling left; level index steps through the simulated levels
+  const li = Math.round(clamp((t - 2.6) / 2.6) * (L0.length - 1)), lev = L0[li], v = lev.vout, sc = t * 0.9, hi = lev.vmax, clipped = lev.thd > 5;
+  let d = '', red = ''; const X0 = 60, X1 = 1860, grow = prog(t, 0.6, 1.6, 'io');
+  for (let x = X0; x <= X0 + (X1 - X0) * grow; x += 3) { const ph = (((x - X0) / (X1 - X0) * 6 + sc * 2) % 2 + 2) % 2, k = ph / 2 * n2, i = Math.floor(k), val = v[i] + (v[Math.min(n2, i + 1)] - v[i]) * (k - i), y = WY - val / VMAX * WH;
+    d += (d ? 'L' : 'M') + f2(x) + ' ' + f2(y); if (clipped && val > hi * 0.95) red += `M${f2(x)} ${f2(WY - hi / VMAX * WH - 16)}h3`; }
+  const lab = (x, y, txt, t0, col) => NOTEXT ? '' : `<div class="abs" style="left:${x}px;top:${y}px;font-weight:800;font-size:40px;color:${col};opacity:${pop(t, t0).a};transform:scale(${pop(t, t0).s});transform-origin:0 50%;text-shadow:0 2px 14px #0E0E10">${txt}</div>`;
+  stage.innerHTML = `<svg class="abs" style="left:60px;top:40px" width="${W}" height="${H}">${bodeFrame(A, { fs: 24, text: !NOTEXT, shade: [82, 1200], shadeA: prog(t, 0.1, 0.5), shadeLabel: 'guitar notes' })}
+      ${pathEl(c1.d, C.red, 8, `style="filter:drop-shadow(0 0 12px ${C.red}88)"`)}${pathEl(c2.d, C.green, 8, `style="filter:drop-shadow(0 0 12px ${C.green}88)"`)}
+      ${u1 > 0 ? dotEl(c1.tip, C.red, u1 < 1 ? 12 : pulse) : ''}${u2 > 0 ? dotEl(c2.tip, C.green, u2 < 1 ? 12 : pulse) : ''}</svg>
+    <svg class="abs" width="1920" height="1080"><line x1="60" x2="1860" y1="${WY}" y2="${WY}" stroke="${C.line}" stroke-width="2"/>
+      ${pathEl(d, C.acc, 7, `style="filter:drop-shadow(0 0 12px ${C.acc}88)"`)}<path d="${red}" stroke="${C.red}" stroke-width="10" fill="none"/></svg>
+    ${lab(600, 430, 'as drawn', 2.1, C.red)}${lab(330, 200, 'fixed', 3.1, C.green)}
+    ${NOTEXT ? '' : `<div class="abs mono" style="left:70px;top:${WY - WH - 40}px;font-size:32px;font-weight:500;color:${clipped ? C.red : C.acc};text-shadow:0 2px 14px #0E0E10;opacity:${prog(t, 1.6, 1.9)}">${lev.mv} mV in${clipped ? ' · clipping' : ''}</div>`}`;
+};
+draw(0);
+</script>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;font-weight:500;src:url(fonts/Inter-Medium.woff2)}
+html,body{margin:0;padding:0;overflow:hidden;background:#0E0E10}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src=".states/states.js"></script>
+<script>
+// Clip 1: the real Claude Code product page (captured by capture.mjs), composited frame by frame:
+// page load -> eased scroll to the install command -> cursor glide + gentle 1.5x cursor-following zoom.
+window.DURATION = 8.0;
+const S = window.STATES, cv = document.getElementById('c'), g = cv.getContext('2d');
+const BAR = 64, VH = 1080 - BAR, PAGE_BG = '#141413';
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const io = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const sine = u => -(Math.cos(Math.PI * u) - 1) / 2;
+const out = u => 1 - Math.pow(1 - u, 3);
+const EZ = { io, sine, out, lin: u => u };
+function kf(t, keys) { if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) { const [t1, v1, e = 'io'] = keys[i], [t0, v0] = keys[i - 1];
+    if (t <= t1) { const u = EZ[e]((t - t0) / (t1 - t0)); return Array.isArray(v0) ? v0.map((a, j) => a + (v1[j] - a) * u) : v0 + (v1 - v0) * u; } }
+  return keys[keys.length - 1][1]; }
+
+const find = re => S.rects.find(r => re.test(r.text));
+const dl = find(/^Download for macOS/), cmd = S.rects.filter(r => /install\.sh/.test(r.text))[0];
+// the whole install pill ("Get Claude Code" button + command + copy icon) around the command text
+const cmdBox = { x: cmd.x - 12, y: cmd.y - 15, w: cmd.w + 46, h: 51 };   // command text + copy icon
+const T = { load: 0.2, scroll0: 1.5, scroll1: 3.9, glide0: 3.7, zoom0: 3.9, land: 5.0 };
+const S1 = Math.round(cmd.y + cmd.h / 2 - (540 - BAR));       // scroll that puts the command on the vertical centre
+const scrollAt = t => kf(t, [[T.scroll0, 0], [T.scroll1, S1, 'io']]);
+const Y = (docY, sc) => BAR + docY - sc;                         // doc -> scene
+const P = { hero: [dl.x + dl.w * 0.55, BAR + dl.y + dl.h / 2 + 4], cmdA: [cmd.x + 150, 566], cmdB: [cmd.x + cmd.w + 14, 556], btn: [cmd.x - 70, 560] };
+const cursorAt = t => kf(t, [[0, [1280, 760]], [0.35, [1280, 760], 'lin'], [1.2, P.hero, 'io'], [1.6, P.hero, 'lin'], [2.6, [900, 640], 'sine'], [T.glide0, [880, 650], 'lin'],
+  [4.7, P.cmdA, 'io'], [5.3, P.cmdA, 'lin'], [6.5, P.cmdB, 'sine'], [6.8, P.cmdB, 'lin'], [7.9, P.btn, 'sine'], [8.0, P.btn, 'lin']]);
+
+const imgs = {};
+window.ready = Promise.all([document.fonts.load('500 20px Inter'), ...S.chunks.map(c => new Promise((res, rej) => { const im = new Image(); im.onload = () => { imgs[c.src] = im; res(); }; im.onerror = rej; im.src = '.states/' + c.src; }))]);
+
+function drawPage(sc, alpha) {
+  g.save(); g.globalAlpha = alpha;
+  for (const c of S.chunks) { const y = Y(c.y0, sc); if (y > 1080 || y + c.h < BAR) continue; g.drawImage(imgs[c.src], 0, y, 1920, c.h); }
+  g.restore();
+}
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function drawBar(t) {
+  g.fillStyle = '#16161A'; g.fillRect(0, 0, 1920, BAR);
+  g.fillStyle = '#2A2A30'; g.fillRect(0, BAR - 1, 1920, 1);
+  // generic window dots + nav arrows
+  for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(34 + i * 24, BAR / 2, 7, 0, 7); g.fillStyle = '#3A3A44'; g.fill(); }
+  g.strokeStyle = '#6B6B76'; g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(134, 24); g.lineTo(126, 32); g.lineTo(134, 40); g.stroke();
+  g.beginPath(); g.moveTo(166, 24); g.lineTo(174, 32); g.lineTo(166, 40); g.stroke();
+  rr(480, 12, 960, 40, 20); g.fillStyle = '#0E0E10'; g.fill(); g.strokeStyle = '#2A2A30'; g.lineWidth = 1; g.stroke();
+  // padlock
+  g.strokeStyle = '#A1A1AA'; g.lineWidth = 2; rr(506, 30, 14, 11, 2.5); g.stroke(); g.beginPath(); g.arc(513, 30, 4.5, Math.PI, 0); g.stroke();
+  g.font = '500 21px Inter'; g.textBaseline = 'middle'; g.fillStyle = '#F5F5F7'; g.fillText('claude.com', 534, 33);
+  const w = g.measureText('claude.com').width; g.fillStyle = '#A1A1AA'; g.fillText('/product/claude-code', 534 + w, 33);
+  // load progress line
+  if (t < 0.6) { const p = out(clamp(t / 0.45)), a = 1 - clamp((t - 0.45) / 0.15); g.globalAlpha = a; g.fillStyle = '#D97757'; g.fillRect(0, BAR - 3, 1920 * p, 3); g.globalAlpha = 1; }
+}
+function drawCursor(x, y) {
+  g.save(); g.translate(x, y); g.scale(1.5, 1.5);
+  g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 21); g.lineTo(5.2, 16.4); g.lineTo(8.8, 24.4); g.lineTo(12.2, 22.9); g.lineTo(8.7, 15.1); g.lineTo(15.4, 15.1); g.closePath();
+  g.fillStyle = '#fff'; g.fill(); g.shadowColor = 'transparent'; g.lineWidth = 1.4; g.strokeStyle = '#111'; g.lineJoin = 'round'; g.stroke();
+  g.restore();
+}
+
+window.render = function (t) {
+  const dt = 1001 / 30000, sc = scrollAt(t);
+  const zp = io(clamp((t - T.zoom0) / (T.land - T.zoom0))), z = 1 + 0.5 * zp;
+  const cur = cursorAt(t);
+  // camera centre: follows the cursor (60% weight) once the zoom starts, clamped to the scene
+  const follow = [960 + (cur[0] - 960) * 0.6, 540 + (cur[1] - 540) * 0.6];
+  let cx = 960 + (follow[0] - 960) * zp, cy = 540 + (follow[1] - 540) * zp;
+  const hw = 960 / z, hh = 540 / z; cx = clamp(cx, hw, 1920 - hw); cy = clamp(cy, hh, 1080 - hh);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PAGE_BG; g.fillRect(0, 0, 1920, 1080);
+  g.setTransform(z, 0, 0, z, 960 - cx * z, 540 - cy * z);
+  // page (short motion blur while scrolling fast: up to 6 samples over a 180-degree shutter, capped at 14 px)
+  const a = clamp((t - T.load) / 0.3);
+  g.save(); g.beginPath(); g.rect(0, BAR, 1920, VH); g.clip();
+  const ext = Math.min(14, Math.abs(scrollAt(t + dt / 4) - scrollAt(t - dt / 4))), k = Math.max(1, Math.min(6, Math.ceil(ext / 3)));
+  for (let i = 0; i < k; i++) drawPage(k === 1 ? sc : sc - ext / 2 + ext * (i + 0.5) / k, a / (i + 1));
+  // highlight ring on the install command once the zoom lands
+  const hp = out(clamp((t - (T.land - 0.15)) / 0.35));
+  if (hp > 0) { const pulse = 0.5 + 0.5 * Math.sin((t - T.land) * Math.PI * 1.6), grow = 6 * (1 - hp);
+    g.globalAlpha = hp; g.shadowColor = `rgba(217,119,87,${0.35 + 0.4 * pulse})`; g.shadowBlur = 14 + 12 * pulse;
+    rr(cmdBox.x - grow, Y(cmdBox.y, sc) - grow, cmdBox.w + 2 * grow, cmdBox.h + 2 * grow, 10); g.strokeStyle = '#D97757'; g.lineWidth = 3; g.stroke();
+    g.shadowColor = 'transparent'; g.globalAlpha = 1; }
+  g.restore();
+  drawBar(t);
+  drawCursor(cur[0], cur[1]);
+};
+</script>
+</body>
+</html>

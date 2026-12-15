@@ -1,0 +1,174 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="common.js"></script>
+<script>
+// Clip 2: install -> cd into an engineering folder -> `claude` -> `/init` writes CLAUDE.md.
+// Generic terminal window ("claude — terminal"), not a copy of any real product UI.
+window.DURATION = 15.0;
+const T = {
+  curl0: 0.5, curl1: 0, inst0: 2.1, instDone: 3.4,          // install line types, progress, tick
+  cd0: 4.0, cd1: 0, claude0: 5.4, claude1: 0, clear: 5.75, welcome: 5.85, prompt: 6.3,
+  slide0: 6.8, slide1: 7.4, tree: 7.2, files: [7.5, 7.8, 8.1],
+  init0: 8.5, init1: 0, enter: 9.0, read: [9.2, 9.7, 10.2], write: 10.7, md: 11.0,
+  preview: 11.3, sum0: 11.6, sum1: 0, done: 14.3,
+};
+const CPS = 32;
+const CURL = 'curl -fsSL https://claude.ai/install.sh | bash', CD = 'cd ~/engineering/motor-bracket', CL = 'claude', INIT = '/init';
+T.curl1 = T.curl0 + CURL.length / CPS; T.cd1 = T.cd0 + CD.length / CPS; T.claude1 = T.claude0 + CL.length / CPS; T.init1 = T.init0 + INIT.length / CPS;
+window.BEATS = T;
+
+// ---------- terminal window ----------
+const TW = 1100, TH = 860, TY = 110, X0 = 410, X1 = 70, PAD = 44, FS = 32, CW = FS * MONO, LH = 54;
+const term = el('g');
+el('rect', {x: 0, y: TY, width: TW, height: TH, rx: 16, fill: '#101013', stroke: C.border, filter: 'url(#shadow)'}, term);
+el('path', {d: `M0,${TY + 60}V${TY + 16}A16,16 0 0 1 16,${TY}H${TW - 16}A16,16 0 0 1 ${TW},${TY + 16}V${TY + 60}Z`, fill: C.card}, term);
+el('rect', {x: 0, y: TY + 60, width: TW, height: 1, fill: C.border}, term);
+for (let i = 0; i < 3; i++) el('circle', {cx: 34 + i * 26, cy: TY + 30, r: 8, fill: '#3A3A44'}, term);
+txt(term, 'claude — terminal', {x: TW / 2, y: TY + 39, 'text-anchor': 'middle', 'font-size': 25, 'font-weight': 500, fill: C.sec});
+const mono = (parent, s, x, y, fill = C.text, size = FS, weight = 400) => txt(parent, s, {x, y, 'font-family': 'JBM', 'font-size': size, 'font-weight': weight, fill, style: 'white-space:pre'});
+const tick = (parent, x, y, s = 1, color = C.green) => el('path', {d: `M${x},${y}l${7 * s},${8 * s}l${13 * s},${-16 * s}`, fill: 'none', stroke: color, 'stroke-width': 4 * s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, parent);
+const cursor = el('rect', {width: CW - 2, height: 40, rx: 2, fill: C.acc}, term);
+
+// phase A: shell
+const A = el('g', {}, term), LY = i => TY + 60 + 78 + i * LH;
+mono(A, '$', PAD, LY(0), C.acc, FS, 500);
+const aCurl = mono(A, '', PAD + 2 * CW, LY(0));
+const aInst = el('g', {}, A);
+mono(aInst, 'Installing Claude Code', PAD, LY(1), C.sec);
+el('rect', {x: PAD + 23.5 * CW, y: LY(1) - 20, width: 380, height: 14, rx: 7, fill: '#26262D'}, aInst);
+const aBar = el('rect', {x: PAD + 23.5 * CW, y: LY(1) - 20, width: 0, height: 14, rx: 7, fill: C.acc}, aInst);
+const aDone = el('g', {}, A);
+tick(aDone, PAD + 1, LY(1) - 12);
+mono(aDone, 'Claude Code installed', PAD + 2 * CW, LY(1), C.green);
+const aP2 = mono(A, '$', PAD, LY(3), C.acc, FS, 500);
+const aCd = mono(A, '', PAD + 2 * CW, LY(3));
+const aP3 = el('g', {}, A);
+mono(aP3, 'motor-bracket', PAD, LY(4), C.blue);
+mono(aP3, '$', PAD + 14 * CW, LY(4), C.acc, FS, 500);
+const aCl = mono(A, '', PAD + 16 * CW, LY(4));
+
+// phase B: claude running inside the terminal
+const B = el('g', {}, term);
+const wel = el('g', {}, B), WY = TY + 60 + 36;
+el('rect', {x: PAD, y: WY, width: TW - 2 * PAD, height: 150, rx: 14, fill: 'none', stroke: C.acc, 'stroke-width': 2}, wel);
+mono(wel, 'Claude Code', PAD + 34, WY + 66, C.acc, 40, 500);
+mono(wel, 'cwd: ~/engineering/motor-bracket', PAD + 34, WY + 116, C.sec, 27);
+const PYB = WY + 150 + 76;                                     // prompt line baseline
+const bPr = mono(B, '>', PAD, PYB, C.acc, FS, 500);
+const bInit = mono(B, '', PAD + 2 * CW, PYB);
+const LOG = [['Reading', 'bracket.step'], ['Reading', 'spec.pdf'], ['Reading', 'notes.md'], ['Writing', 'CLAUDE.md']];
+const logs = LOG.map(([verb, file], i) => { const g = el('g', {}, B), y = PYB + 74 + i * LH;
+  const dot = el('circle', {cx: PAD + 9, cy: y - 11, r: 8, fill: C.acc}, g);
+  const tk = tick(g, PAD - 1, y - 13, 0.9);
+  mono(g, verb, PAD + 2 * CW, y, C.sec);
+  mono(g, file, PAD + 10 * CW, y, i === 3 ? C.acc : C.text, FS, i === 3 ? 500 : 400);
+  return {g, dot, tk, y}; });
+const bDone = el('g', {}, B), DY = PYB + 74 + 4 * LH + 22;
+tick(bDone, PAD - 1, DY - 13, 0.9);
+mono(bDone, 'CLAUDE.md created', PAD + 2 * CW, DY, C.green, FS, 500);
+
+// ---------- right column: folder tree + CLAUDE.md preview ----------
+const RX = 1210, RW = 640;
+const tree = el('g'), TRH = 390;
+el('rect', {x: RX, y: TY, width: RW, height: TRH, rx: 16, fill: C.card, stroke: C.border, filter: 'url(#shadow)'}, tree);
+const folderIcon = (parent, x, y, color) => el('path', {d: `M${x},${y + 5}a4,4 0 0 1 4,-4h11l6,7h17a4,4 0 0 1 4,4v18a4,4 0 0 1 -4,4h-34a4,4 0 0 1 -4,-4z`, fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round'}, parent);
+const fileIcon = (parent, x, y, color) => { const g = el('g', {}, parent);
+  el('path', {d: `M${x + 4},${y}h16l9,9v25a3,3 0 0 1 -3,3h-22a3,3 0 0 1 -3,-3v-31a3,3 0 0 1 3,-3z M${x + 20},${y}v9h9`, fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round'}, g); return g; };
+folderIcon(tree, RX + 36, TY + 34, C.sec);
+mono(tree, 'motor-bracket/', RX + 98, TY + 64, C.text, 31, 500);
+el('rect', {x: RX, y: TY + 92, width: RW, height: 1, fill: C.border}, tree);
+const FILES = ['bracket.step', 'spec.pdf', 'notes.md', 'CLAUDE.md'], RY = i => TY + 142 + i * 68;
+const guide = el('path', {d: '', fill: 'none', stroke: C.edge, 'stroke-width': 2}, tree);
+const rows = FILES.map((name, i) => { const g = el('g', {}, tree), y = RY(i), isNew = i === 3;
+  const bg = el('rect', {x: RX + 70, y: y - 29, width: RW - 98, height: 58, rx: 10, fill: isNew ? C.acc : C.text, opacity: 0}, g);
+  const glow = isNew ? el('rect', {x: RX + 70, y: y - 29, width: RW - 98, height: 58, rx: 10, fill: 'none', stroke: C.acc, 'stroke-width': 3, opacity: 0}, g) : null;
+  fileIcon(g, RX + 88, y - 19, isNew ? C.acc : C.sec);
+  mono(g, name, RX + 138, y + 11, isNew ? C.acc : C.text, 31, isNew ? 500 : 400);
+  if (isNew) { el('rect', {x: RX + RW - 128, y: y - 17, width: 78, height: 34, rx: 17, fill: C.acc}, g);
+    txt(g, 'NEW', {x: RX + RW - 89, y: y + 8, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 800, fill: '#16161A', 'letter-spacing': 1}); }
+  return {g, bg, glow, y}; });
+
+const prev = el('g'), PVY = 530, PVH = 440;
+el('rect', {x: RX, y: PVY, width: RW, height: PVH, rx: 16, fill: C.card, stroke: C.border, filter: 'url(#shadow)'}, prev);
+fileIcon(prev, RX + 34, PVY + 18, C.acc);
+mono(prev, 'CLAUDE.md', RX + 82, PVY + 49, C.acc, 29, 500);
+el('rect', {x: RX, y: PVY + 74, width: RW, height: 1, fill: C.border}, prev);
+const SUM = [
+  ['# motor-bracket', C.text, 500],
+  ['Mounting bracket for a NEMA 23', C.text, 400],
+  ['stepper motor.', C.text, 400],
+  ['', C.text, 400],
+  ['## Files', C.text, 500],
+  ['- bracket.step   CAD model', C.sec, 400],
+  ['- spec.pdf       loads + limits', C.sec, 400],
+  ['- notes.md       open questions', C.sec, 400],
+];
+const PFS = 26, PCW = PFS * MONO, PLH = 40;
+const sumEls = SUM.map(([s, c, w], i) => mono(prev, '', RX + 34, PVY + 124 + i * PLH, c, PFS, w));
+const sumCur = el('rect', {width: PCW - 2, height: 31, rx: 2, fill: C.acc}, prev);
+const SUMN = SUM.reduce((a, l) => a + l[0].length + 1, 0), SCPS = 66;
+T.sum1 = T.sum0 + SUMN / SCPS;
+
+window.ready = fontsReady;
+window.render = function (t) {
+  // terminal slides left to make room for the folder
+  const tx = lerp(X0, X1, IO(t, T.slide0, T.slide1 - T.slide0));
+  term.setAttribute('transform', `translate(${tx} 0)`);
+  // ---- phase A
+  const aA = 1 - prog(t, T.clear, 0.12);
+  show(A, aA);
+  const n1 = typedN(t, T.curl0, CURL.length, CPS); aCurl.textContent = CURL.slice(0, n1);
+  const instP = prog(t, T.inst0, T.instDone - T.inst0 - 0.1);
+  show(aInst, t >= T.inst0 && t < T.instDone ? 1 : 0); aBar.setAttribute('width', 380 * easeIO(instP));
+  show(aDone, E(t, T.instDone, IN));
+  show(aP2, t >= T.instDone + 0.25 ? 1 : 0);
+  const n2 = typedN(t, T.cd0, CD.length, CPS); aCd.textContent = CD.slice(0, n2);
+  show(aP3, t >= T.cd1 + 0.12 ? 1 : 0);
+  const n3 = typedN(t, T.claude0, CL.length, CPS); aCl.textContent = CL.slice(0, n3);
+  // ---- phase B
+  show(B, t >= T.clear + 0.1 ? 1 : 0);
+  const wu = E(t, T.welcome, IN); show(wel, wu); wel.setAttribute('transform', popT(TW / 2, WY + 75, wu));
+  show(bPr, t >= T.prompt ? 1 : 0);
+  const n4 = typedN(t, T.init0, INIT.length, 30); bInit.textContent = INIT.slice(0, n4);
+  const starts = [...T.read, T.write], ends = [T.read[1], T.read[2], T.write, T.done];
+  logs.forEach((L, i) => { const u = E(t, starts[i], IN); show(L.g, u); L.g.setAttribute('transform', `translate(${(1 - u) * -12} 0)`);
+    const done = t >= ends[i]; show(L.tk, done ? 1 : 0);
+    show(L.dot, done ? 0 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin((t - starts[i]) * 9))); L.dot.setAttribute('r', 7 + 1.5 * Math.sin((t - starts[i]) * 9)); });
+  const du = E(t, T.done, IN); show(bDone, du); bDone.setAttribute('transform', popT(PAD + 200, DY - 10, du));
+  // ---- block cursor
+  let cx, cy, on = blink(t);
+  if (t < T.inst0 - 0.1) { cx = PAD + (2 + n1) * CW; cy = LY(0); if (t >= T.curl0 && t < T.curl1) on = 1; }
+  else if (t < T.instDone + 0.25) { on = 0; cx = 0; cy = 0; }
+  else if (t < T.cd1 + 0.12) { cx = PAD + (2 + n2) * CW; cy = LY(3); if (t >= T.cd0 && t < T.cd1) on = 1; }
+  else if (t < T.clear) { cx = PAD + (16 + n3) * CW; cy = LY(4); if (t >= T.claude0 && t < T.claude1) on = 1; }
+  else if (t < T.prompt) { on = 0; cx = 0; cy = 0; }
+  else if (t < T.enter) { cx = PAD + (2 + n4) * CW; cy = PYB; if (t >= T.init0 && t < T.init1) on = 1; }
+  else if (t < T.done + 0.3) { on = 0; cx = 0; cy = 0; }
+  else { cx = PAD + 2 * CW; cy = DY + LH + 8; }
+  cursor.setAttribute('x', cx + 1); cursor.setAttribute('y', cy - 32); show(cursor, on);
+  // ---- folder tree
+  const tu = E(t, T.tree, IN); show(tree, tu); tree.setAttribute('transform', popT(RX + RW / 2, TY + TRH / 2, tu));
+  let gd = '';
+  rows.forEach((R, i) => { const t0 = i < 3 ? T.files[i] : T.md, u = E(t, t0, IN);
+    show(R.g, u); R.g.setAttribute('transform', i < 3 ? `translate(${(1 - u) * -16} 0)` : popT(RX + RW / 2, R.y, u));
+    if (u > 0) gd += `M${RX + 54},${i === 0 ? TY + 93 : RY(i - 1)}V${R.y}H${RX + 74}`;
+    if (i < 3) { const s = T.read[i], e = i < 2 ? T.read[i + 1] : T.write; R.bg.setAttribute('opacity', 0.1 * E(t, s, 0.15) * (1 - E(t, e, 0.2))); }
+    else { const pulse = 0.5 + 0.5 * Math.sin((t - T.md) * Math.PI * 2 / 1.4 - Math.PI / 2);
+      R.bg.setAttribute('opacity', u * (0.16 + 0.12 * pulse)); R.glow.setAttribute('opacity', u * (0.45 + 0.55 * pulse)); } });
+  guide.setAttribute('d', gd);
+  // ---- CLAUDE.md preview being written
+  const pu = E(t, T.preview, IN); show(prev, pu); prev.setAttribute('transform', popT(RX + RW / 2, PVY + PVH / 2, pu));
+  let left = Math.floor(clamp((t - T.sum0) * SCPS, 0, SUMN)), cl = 0, cc = 0;
+  SUM.forEach(([s], i) => { const n = clamp(left, 0, s.length); sumEls[i].textContent = s.slice(0, n); if (left > 0) { cl = i; cc = n; } left -= s.length + 1; });
+  sumCur.setAttribute('x', RX + 34 + cc * PCW + 1); sumCur.setAttribute('y', PVY + 124 + cl * PLH - 25);
+  show(sumCur, t >= T.sum0 && t < T.sum1 ? 1 : (t >= T.preview && t < T.sum0 ? blink(t) : 0));
+};
+</script>
+</body>
+</html>

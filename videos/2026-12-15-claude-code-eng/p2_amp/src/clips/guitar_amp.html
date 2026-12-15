@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../style.css"><body><div id="stage"></div>
+<script src="../lib.js"></script><script>
+// p2_guitar_amp: guitar -> tiny signal -> amplifier -> big signal -> speaker (concept; no data)
+const { C, prog, pop, clamp, f2 } = L, stage = document.getElementById('stage');
+window.DUR = 8.6;
+const Y = 590;
+const P = (d, q, col = C.text, w = 5, extra = '') => q <= 0 ? '' : `<path d="${d}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${(1 - clamp(q)).toFixed(4)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+function sine(x0, x1, amp, lambda, t, speed, q, col, w) { // flowing sine drawn up to progress q, amplitude eases in at both ends
+  if (q <= 0) return ''; const xe = x0 + (x1 - x0) * clamp(q); let d = '';
+  for (let x = x0; x <= xe; x += 3) { const env = Math.min(1, (x - x0) / 40, (x1 - x) / 40); d += (d ? 'L' : 'M') + f2(x) + ' ' + f2(Y + amp * Math.max(0, env) * Math.sin(2 * Math.PI * ((x - x0) / lambda - t * speed))); }
+  return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 10px ${col}88)"/>`; }
+const BODY = 'M 100 -15 C 128 -38 168 -70 152 -92 C 136 -108 96 -84 60 -80 C 10 -76 -40 -102 -90 -80 C -138 -58 -142 42 -96 74 C -50 102 10 82 56 84 C 96 86 122 106 142 88 C 158 72 126 40 100 15';
+window.draw = t => {
+  const g = k => prog(t, 0.05 + k * 0.12, 0.45 + k * 0.12, 'io');             // guitar strokes, one after another
+  const vib = t > 0.6 ? Math.sin(t * 46) * 1.6 : 0;                           // string shimmer
+  const strings = [-9, -3, 3, 9].map((y, i) => P(`M -58 ${y} Q 170 ${y + vib * (i % 2 ? 1 : -1)} 392 ${y * 0.7}`, g(4), C.sub, 1.6)).join('');
+  const guitar = `<g transform="translate(330 640) rotate(-118) scale(0.86)">` +
+    P(BODY, g(0), C.text, 6) + P('M 100 -15 L 330 -12 M 100 15 L 330 12', g(1), C.text, 6) +
+    P('M 330 -12 L 392 -24 Q 414 0 394 22 L 330 12', g(2), C.text, 6) +
+    P('M -17 -28 L -3 -28 L -3 28 L -17 28 Z M 38 -28 L 52 -28 L 52 28 L 38 28 Z M -64 -24 L -64 24', g(3), C.acc, 5) +
+    P('M 160 -14 L 160 14 M 215 -13 L 215 13 M 265 -13 L 265 13 M 305 -12 L 305 12', g(3), C.sub, 3) +
+    (g(3) >= 1 ? `<circle cx="-70" cy="50" r="8" fill="none" stroke="${C.text}" stroke-width="4"/><circle cx="-36" cy="60" r="8" fill="none" stroke="${C.text}" stroke-width="4"/>` : '') + strings + `</g>`;
+  const amp = pop(t, 0.92, 0.36), sp = pop(t, 4.0, 0.36), q = pop(t, 5.4, 0.36);
+  const beat = t > 4.3 ? Math.sin((t - 4.3) * 2 * Math.PI * 2.4) : 0;
+  const arcs = [0, 1, 2].map(i => { if (t < 4.3) return ''; const u = ((t - 4.3) * 0.9 + i / 3) % 1, r = 50 + 150 * u;
+    return `<path d="M ${f2(1700 + r * Math.cos(-0.72))} ${f2(Y + r * Math.sin(-0.72))} A ${r} ${r} 0 0 1 ${f2(1700 + r * Math.cos(0.72))} ${f2(Y + r * Math.sin(0.72))}" fill="none" stroke="${C.acc}" stroke-width="7" stroke-linecap="round" opacity="${(Math.sin(Math.PI * u) * 0.95).toFixed(3)}"/>`; }).join('');
+  const lab = (x, y, txt, t0, col = C.sub, size = 34) => { const p = pop(t, t0); return `<div class="abs" style="left:${x - 300}px;top:${y}px;width:600px;text-align:center;font-weight:700;font-size:${size}px;color:${col};opacity:${p.a};transform:scale(${p.s})">${txt}</div>`; };
+  const qb = t > 5.4 ? 0.5 + 0.5 * Math.sin((t - 5.4) * 5) : 0;
+  stage.innerHTML = `<svg class="abs" width="1920" height="1080">${guitar}
+      ${sine(452, 716, 16, 66, t, 2.2, prog(t, 0.5, 1.0, 'lin'), C.blue, 5)}
+      ${sine(1076, 1500, 118, 141, t, 1.03, prog(t, 2.6, 4.0, 'io'), C.acc, 8)}
+      <g opacity="${sp.a}" transform="translate(1610 ${Y}) scale(${sp.s * (1 + 0.035 * beat)}) translate(-1610 ${-Y})">
+        <path d="M 1540 ${Y - 44} L 1584 ${Y - 44} L 1672 ${Y - 124} L 1672 ${Y + 124} L 1584 ${Y + 44} L 1540 ${Y + 44} Z" fill="${C.card}" stroke="${C.text}" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M 1584 ${Y - 44} L 1584 ${Y + 44}" stroke="${C.text}" stroke-width="6"/></g>${arcs}</svg>
+    <div class="card" style="left:736px;top:${Y - 170}px;width:320px;height:340px;opacity:${amp.a};transform:scale(${amp.s});border-color:${t > 5.4 ? C.acc : C.line};border-width:2px">
+      <svg width="320" height="340"><path d="M 104 62 L 104 190 L 224 126 Z" fill="none" stroke="${C.acc}" stroke-width="7" stroke-linejoin="round"/>
+        <path d="M 60 126 L 104 126 M 224 126 L 264 126" stroke="${C.acc}" stroke-width="7" stroke-linecap="round"/>
+        <text x="160" y="278" text-anchor="middle" font-family="Inter" font-weight="800" font-size="46" fill="${C.text}">Amplifier</text>
+        <text x="138" y="146" text-anchor="middle" font-family="Inter" font-weight="800" font-size="54" fill="${C.text}" opacity="${q.a * (0.55 + 0.45 * qb)}">?</text></svg></div>
+    ${lab(584, Y + 64, 'tiny signal', 1.3, C.blue)}${lab(1288, Y + 176, 'loud', 4.1, C.acc, 40)}
+    <div class="card" style="left:${896 - 250}px;top:${Y - 296}px;width:500px;height:86px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:38px;opacity:${q.a};transform:scale(${q.s}) translateY(${f2(-4 * qb)}px);border-color:${C.acc}">but what goes inside<span style="color:${C.acc}">&nbsp;?</span></div>`;
+};
+draw(0);
+</script>

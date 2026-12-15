@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<script src="common.js"></script>
+<script>
+// Clip 4: five engineering disciplines (original isometric line icons) land one by one, then all connect to a "claude" terminal chip.
+// ?notext=1 renders the icons-only variant (no labels).
+window.DURATION = 8.8;
+const NOTEXT = Q.get('notext') === '1';
+const T = {icons: [0.6, 1.7, 2.8, 3.9, 5.0], chip: 5.7, lines: 5.9};
+window.BEATS = T;
+const LABELS = ['Mechanical', 'Electrical', 'Aerospace', 'Computer', 'Electronics'];
+const COLX = i => 260 + i * 350, ICY = 320, LBY = 530, CHIP = {x: 960, y: 850, w: NOTEXT ? 170 : 372, h: 116};
+// ---------- the five icons; each draws into g at local time tau (s since it landed) ----------
+const ICONS = [
+  // Mechanical: a spur gear, slowly turning
+  function (g, tau) { const P = ISO(47), n = 10, p = Math.PI * 2 / n, rot = tau * 0.5, pts = [];
+    for (let k = 0; k < n; k++) for (const [f, r] of [[-.29, 1.5], [-.17, 2.0], [.17, 2.0], [.29, 1.5]]) { const a = rot + (k + f) * p; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+    const gg = el('g', {transform: 'translate(0 16)'}, g);
+    prism(gg, P, pts, 0, 0.7);
+    poly(gg, P, at(ring(0, 0, 1.02), 0.7), AC);
+    poly(gg, P, at(ring(0, 0, 0.5), 0.7), {...ST, fill: C.bg});
+    const a = rot; line(gg, P, [[0.5 * Math.cos(a), 0.5 * Math.sin(a), 0.7], [0.78 * Math.cos(a), 0.78 * Math.sin(a), 0.7]], LN); },
+  // Electrical: transformer (two windings on a core) with a lightning bolt
+  function (g, tau) { const P = ISO(40), gg = el('g', {transform: 'translate(0 78)'}, g);
+    prism(gg, P, rect(-2.05, -0.6, 2.05, 0.6), 0, 0.5);
+    for (const [cx, st] of [[-1.2, {...ST, stroke: C.acc}], [1.2, ST]]) for (let k = 0; k <= 7; k++) poly(gg, P, at(ring(cx, 0, 0.74), 0.62 + k * 0.3), st);
+    prism(gg, P, rect(-2.05, -0.6, 2.05, 0.6), 2.9, 3.4);
+    const fl = 0.75 + 0.25 * Math.sin(tau * 7) * Math.sin(tau * 2.3), [bx, by] = P(1.35, 1.35, 2.0);
+    el('path', {d: 'M8,-44L-18,6H-2L-10,44L20,-8H3Z', transform: `translate(${bx} ${by}) scale(${1.5 + 0.1 * fl})`, fill: C.acc, stroke: C.bg, 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round', opacity: 0.55 + 0.45 * fl}, gg); },
+  // Aerospace: a wing section with air flowing over it
+  function (g, tau) { const P = ISO(36), c = 4.8, th = 0.21, N = 16, up = [], lo = [];
+    const yt = x => 5 * th * c * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4), cam = x => 0.2 * (1 - (2 * x - 0.8) ** 2);
+    for (let k = 0; k <= N; k++) { const x = (1 - Math.cos(Math.PI * k / N)) / 2; up.push([x * c - c / 2, cam(x) + yt(x)]); lo.push([x * c - c / 2, cam(x) - yt(x)]); }
+    const prof = [...up, ...lo.slice(1, -1).reverse()], gg = el('g', {transform: 'translate(0 22)'}, g), Y0 = -1.35, Y1 = 1.35;
+    // skin without rib lines: unstroked side quads, then only the silhouette generators + both sections
+    poly(gg, P, prof.map(([x, z]) => [x, Y0, z]));
+    solid(gg, P, prof.map(([x, z]) => [x, Y0, z]), prof.map(([x, z]) => [x, Y1, z]), {fill: C.card, stroke: C.card, 'stroke-width': 1.2});
+    const key = p => p[0] - p[1], hi = prof.reduce((a, p) => key(p) > key(a) ? p : a), lw = prof.reduce((a, p) => key(p) < key(a) ? p : a);
+    for (const p of [hi, lw]) line(gg, P, [[p[0], Y0, p[1]], [p[0], Y1, p[1]]]);
+    poly(gg, P, prof.map(([x, z]) => [x, Y1, z]));
+    for (const f of [0.3, 0.62]) { const p = up[Math.round(N * f)]; line(gg, P, [[p[0], Y0 + 0.15, p[1]], [p[0], Y1 - 0.15, p[1]]], {...LN, stroke: C.edge, 'stroke-width': 2.4}); }
+    // streamlines in the plane of the near section
+    for (const [off, sgn, ph] of [[0.42, 1, 0], [0.9, 1, 9], [0.42, -1, 5]]) { const pts = [];
+      for (let k = 0; k <= 30; k++) { const X = -3.5 + 7.0 * k / 30, x = clamp((X + c / 2) / c), w = Math.exp(-Math.pow(X / 2.6, 4));
+        pts.push([X, Y1, (sgn > 0 ? cam(x) + yt(x) * w : cam(x) - yt(x) * w) * w + sgn * off + (1 - w) * 0.1]); }
+      line(gg, P, pts, {...AC, 'stroke-width': 3.4, 'stroke-dasharray': '16 12', 'stroke-dashoffset': -(tau * 60 + ph) % 28}); } },
+  // Computer: a processor chip
+  function (g, tau) { const P = ISO(36), gg = el('g', {transform: 'translate(0 14)'}, g), B = 1.7, pin = {...LN, 'stroke-width': 3.2};
+    const xs = [-1.2, -0.6, 0, 0.6, 1.2];
+    for (const x of xs) { line(gg, P, [[x, -B, .5], [x, -B - .5, .5], [x, -B - .5, 0]], pin); line(gg, P, [[-B, x, .5], [-B - .5, x, .5], [-B - .5, x, 0]], pin); }
+    prism(gg, P, rect(-B, -B, B, B), 0.22, 0.85);
+    for (const x of xs) { line(gg, P, [[x, B, .5], [x, B + .5, .5], [x, B + .5, 0]], pin); line(gg, P, [[B, x, .5], [B + .5, x, .5], [B + .5, x, 0]], pin); }
+    const pu = 0.5 + 0.5 * Math.sin(tau * 3.4);
+    poly(gg, P, at(rect(-0.9, -0.9, 0.9, 0.9), 0.85), {...AC, fill: C.acc, 'fill-opacity': 0.12 + 0.3 * pu});
+    poly(gg, P, at(ring(-1.28, 1.28, 0.14, 12), 0.85), {...LN, fill: C.text, 'stroke-width': 1}); },
+  // Electronics: a circuit board with a transistor and live traces
+  function (g, tau) { const P = ISO(35), gg = el('g', {transform: 'translate(0 30)'}, g), Z = 0.18;
+    prism(gg, P, rect(-2.2, -1.75, 2.2, 1.75), 0, Z);
+    const TR = [[[-0.4, -0.3], [-0.4, 0.55], [-1.5, 0.55], [-1.5, 1.15]], [[0, -0.3], [0, 1.15]], [[0.4, -0.3], [0.4, 0.55], [1.55, 0.55], [1.55, -0.95]]];
+    for (const [x, y] of [[-1.85, -1.4], [1.85, -1.4], [-1.85, 1.4], [1.85, 1.4]]) poly(gg, P, at(ring(x, y, 0.13, 12), Z), {...LN, 'stroke-width': 2.4, stroke: C.sec});
+    TR.forEach((tr, i) => { line(gg, P, at(tr, Z), {...LN, 'stroke-width': 3.2}); const e = tr[tr.length - 1]; poly(gg, P, at(ring(e[0], e[1], 0.2, 14), Z), {...ST, 'stroke-width': 3.2});
+      // a pulse running along the trace
+      const seg = tr.slice(1).map((p, k) => Math.hypot(p[0] - tr[k][0], p[1] - tr[k][1])), L = seg.reduce((a, b) => a + b, 0); let d = (((tau * 1.6 + i * 0.9) % 2.4) / 2.4) * L * 1.35;
+      if (d <= L) for (let k = 0; k < seg.length; k++) { if (d <= seg[k]) { const u = d / seg[k], x = lerp(tr[k][0], tr[k + 1][0], u), y = lerp(tr[k][1], tr[k + 1][1], u); const [px, py] = P(x, y, Z); el('circle', {cx: px, cy: py, r: 6, fill: C.acc}, gg); break; } d -= seg[k]; } });
+    for (const x of [-0.4, 0, 0.4]) line(gg, P, [[x, -0.3, Z], [x, -0.3, 1.05]], {...LN, 'stroke-width': 3.2});
+    const D = [...ring(0, -0.3, 0.72, 14, Math.PI, Math.PI * 2)];
+    prism(gg, P, D, 1.05, 2.15, {...ST, stroke: C.acc}); },
+];
+
+// ---------- layers ----------
+const lineL = el('g'), iconL = el('g'), chipL = el('g');
+const slots = LABELS.map((label, i) => { const g = el('g', {}, iconL), x = COLX(i);
+  const ic = el('g', {transform: `translate(${x} ${ICY})`}, g);
+  const lb = txt(g, label, {x, y: LBY, 'text-anchor': 'middle', 'font-size': 46, 'font-weight': 700, fill: C.text, 'letter-spacing': '-0.5'});
+  if (NOTEXT) lb.setAttribute('display', 'none');
+  return {g, ic, lb, x}; });
+// connectors: icons -> chip
+const Y0 = NOTEXT ? LBY - 40 : LBY + 34;
+const conns = slots.map((s, i) => { const tx = CHIP.x + (i - 2) * (CHIP.w - 60) / 4, ty = CHIP.y - CHIP.h / 2 - 8;
+  const d = `M${s.x},${Y0}C${s.x},${Y0 + 150} ${tx},${ty - 150} ${tx},${ty}`;
+  const m = el('mask', {id: 'm' + i, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 1920, height: 1080}, defs);
+  const mp = el('path', {d, fill: 'none', stroke: '#fff', 'stroke-width': 14}, m);
+  const len = mp.getTotalLength(); mp.setAttribute('stroke-dasharray', len);
+  const p = el('path', {d, fill: 'none', stroke: C.acc, 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-dasharray': '12 12', mask: `url(#m${i})`, opacity: 0.9}, lineL);
+  const dot = el('circle', {r: 7, fill: C.acc}, lineL);
+  return {p, mp, len, dot}; });
+// terminal chip
+const chipGlow = el('ellipse', {cx: CHIP.x, cy: CHIP.y, rx: 330, ry: 170, fill: 'url(#glowO)', opacity: 0}, chipL);
+const chip = el('g', {}, chipL);
+el('rect', {x: CHIP.x - CHIP.w / 2, y: CHIP.y - CHIP.h / 2, width: CHIP.w, height: CHIP.h, rx: 16, fill: C.card, stroke: C.acc, 'stroke-width': 3, filter: 'url(#shadow)'}, chip);
+const gx = CHIP.x - CHIP.w / 2 + 44;
+el('path', {d: `M${gx},${CHIP.y - 20}l22,20l-22,20`, fill: 'none', stroke: C.acc, 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, chip);
+const caret = el('rect', {x: gx + 38, y: CHIP.y + 14, width: 34, height: 6, rx: 3, fill: C.acc}, chip);
+if (!NOTEXT) txt(chip, 'claude', {x: gx + 88, y: CHIP.y + 18, 'font-family': 'JBM', 'font-size': 52, 'font-weight': 500, fill: C.text});
+
+window.ready = fontsReady;
+window.render = function (t) {
+  slots.forEach((s, i) => { const u = E(t, T.icons[i], IN); show(s.g, u);
+    s.ic.setAttribute('transform', `translate(${s.x} ${ICY + (1 - u) * 18}) scale(${lerp(.92, 1, u)})`);
+    s.ic.innerHTML = ''; if (u > 0) ICONS[i](s.ic, Math.max(0, t - T.icons[i]));
+    s.lb.setAttribute('opacity', E(t, T.icons[i] + 0.08, IN)); });
+  const cu = E(t, T.chip, IN); show(chip, cu); chip.setAttribute('transform', popT(CHIP.x, CHIP.y, cu));
+  show(caret, cu * (t < T.chip + 0.6 ? 1 : blink(t - T.chip)));
+  conns.forEach((c, i) => { const t0 = T.lines + i * 0.06, u = IO(t, t0, 0.55);
+    c.mp.setAttribute('stroke-dashoffset', c.len * (1 - u)); show(c.p, u > 0 ? 0.9 : 0);
+    c.p.setAttribute('stroke-dashoffset', -(t * 46) % 24);
+    const tau = t - (t0 + 0.6), cyc = ((tau + i * 0.23) % 1.15) / 0.9;
+    if (tau > 0 && cyc <= 1) { const pt = c.p.getPointAtLength(c.len * easeIO(cyc)); c.dot.setAttribute('cx', pt.x); c.dot.setAttribute('cy', pt.y); show(c.dot, Math.sin(Math.PI * cyc) ** 0.5); } else show(c.dot, 0); });
+  const tl = t - (T.lines + 0.7); chipGlow.setAttribute('opacity', tl > 0 ? 0.35 + 0.25 * Math.sin(tl * Math.PI * 2 / 1.15) : 0.25 * cu);
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+* Guitar preamp: common-emitter 2N3904, single 9 V supply
+VCC  vcc 0   DC 9
+VIN  in  0   DC 0 AC 1 SIN(0 100m 1000)
+CIN  in  b   2.2u
+R1   vcc b   47k
+R2   b   0   10k
+Q1   c   b   e   Q2N3904
+RC   vcc c   4.7k
+RE1  e   e2  220
+RE2  e2  0   820
+CE   e2  0   100u
+COUT c   out 10u
+RL   out 0   10k
+.model Q2N3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259
++ ISE=6.734f IKF=66.78m XTB=1.5 BR=.7371 NC=2 ISC=0 IKR=0 RC=1
++ CJC=3.638p MJC=.3085 VJC=.75 FC=.5 CJE=4.493p MJE=.2593 VJE=.75
++ TR=239.5n TF=301.2p ITF=.4 VTF=4 XTF=2 RB=10)
+.control
+set wr_singlescale
+set wr_vecnames
+op
+print v(b) v(c) v(e) v(e2) @q1[ic] @q1[ib]
+ac dec 100 1 100meg
+let gain_db = vdb(out)
+let zin = mag(v(b)/i(vin))
+wrdata data/ac_fixed.csv gain_db zin
+.endc
+.end

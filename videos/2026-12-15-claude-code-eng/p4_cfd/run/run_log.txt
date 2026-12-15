@@ -1,0 +1,217 @@
+# p4_cfd run log, 2026-12-13 22:18:05 GMT, Apple M4, OpenFOAM-v2606
+
+$ python3 scripts/gen_mesh.py case_template
+NACA 0012: chord 1.5 m, 201 surface points, max thickness 180.0 mm at 30% chord
+C-mesh: 6 blocks, 46800 hex cells expected, first cell 0.80 mm, growth 1.091, far field 15 chords
+  [wall 0 s]
+
+$ blockMesh && checkMesh
+    points:           94660
+    faces:            187730
+    cells:            46800
+    hexahedra:     46800
+ ***High aspect ratio cells found, Max aspect ratio: 2809.7223, number of cells 184
+    Mesh non-orthogonality Max: 50.881285 average: 20.670743
+    Max skewness = 1.5467227 OK.
+  [wall 4 s]
+
+$ for a in 0 2 4 6 8 10: potentialFoam && simpleFoam   (4 at a time, nice -n 10, 1 core each)
+alpha 6 deg: simpleFoam finished, 393 iterations, wall 133 s, Cd 0.01119 Cl 0.6343
+alpha 8 deg: simpleFoam finished, 442 iterations, wall 171 s, Cd 0.01387 Cl 0.8368
+alpha 4 deg: simpleFoam finished, 887 iterations, wall 372 s, Cd 0.00935 Cl 0.4255
+alpha 10 deg: simpleFoam finished, 555 iterations, wall 205 s, Cd 0.01766 Cl 1.0288
+alpha 2 deg: simpleFoam finished, 1587 iterations, wall 571 s, Cd 0.00831 Cl 0.2131
+alpha 0 deg: simpleFoam finished, 2500 iterations, wall 648 s, Cd 0.00797 Cl 0.0000
+  [wall 648 s]
+
+--- cases/a00/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.91288689, Final residual = 0.0076829149, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.40640088, Final residual = 0.0047347905, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.047095931, No Iterations 38
+GAMG:  Solving for p, Initial residual = 0.014564822, Final residual = 0.00071626338, No Iterations 24
+time step continuity errors : sum local = 0.04376089, global = -0.0099023998, cumulative = -0.0099023998
+smoothSolver:  Solving for omega, Initial residual = 0.03252215, Final residual = 0.00017741114, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0073570038, No Iterations 2
+ExecutionTime = 0.43 s  ClockTime = 1 s
+...
+smoothSolver:  Solving for omega, Initial residual = 1.7079311e-06, Final residual = 1.5528413e-07, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 0.00018915772, Final residual = 1.7278398e-05, No Iterations 2
+ExecutionTime = 257.92 s  ClockTime = 631 s
+Time = 2500
+smoothSolver:  Solving for Ux, Initial residual = 1.0369931e-05, Final residual = 9.9494126e-07, No Iterations 6
+smoothSolver:  Solving for Uy, Initial residual = 6.236501e-06, Final residual = 3.5324892e-07, No Iterations 2
+GAMG:  Solving for p, Initial residual = 3.9812253e-06, Final residual = 1.7273675e-07, No Iterations 14
+GAMG:  Solving for p, Initial residual = 5.6213174e-07, Final residual = 2.39307e-08, No Iterations 11
+time step continuity errors : sum local = 5.5053832e-09, global = 9.5728888e-10, cumulative = -0.0060241079
+smoothSolver:  Solving for omega, Initial residual = 1.7055436e-06, Final residual = 1.5506731e-07, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 0.00018891018, Final residual = 1.7255825e-05, No Iterations 2
+ExecutionTime = 258.25 s  ClockTime = 631 s
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 2500
+    Writing the x component field of the cell-centres Cx to 2500
+    Writing the y component field of the cell-centres Cy to 2500
+    Writing the z component field of the cell-centres Cz to 2500
+End
+
+--- cases/a02/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.91304942, Final residual = 0.0070498654, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.46523071, Final residual = 0.0037936115, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.041049821, No Iterations 34
+GAMG:  Solving for p, Initial residual = 0.016637911, Final residual = 0.00078495164, No Iterations 20
+time step continuity errors : sum local = 0.040966128, global = -0.0072101205, cumulative = -0.0072101205
+smoothSolver:  Solving for omega, Initial residual = 0.03084468, Final residual = 0.00013916598, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0063882062, No Iterations 2
+ExecutionTime = 0.44 s  ClockTime = 1 s
+...
+Time = 1587
+smoothSolver:  Solving for Ux, Initial residual = 7.9469979e-10, Final residual = 6.8941466e-12, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 1.0416714e-08, Final residual = 5.4218676e-11, No Iterations 2
+GAMG:  Solving for p, Initial residual = 2.5423041e-08, Final residual = 9.1970699e-09, No Iterations 5
+GAMG:  Solving for p, Initial residual = 9.6356741e-09, Final residual = 9.6356741e-09, No Iterations 0
+time step continuity errors : sum local = 2.7193881e-09, global = -5.9663738e-10, cumulative = -0.0072028861
+smoothSolver:  Solving for omega, Initial residual = 1.9968673e-07, Final residual = 4.360735e-09, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 9.6233379e-07, Final residual = 2.3125634e-08, No Iterations 2
+ExecutionTime = 200.84 s  ClockTime = 554 s
+SIMPLE solution converged in 1587 iterations
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 1587
+    Writing the x component field of the cell-centres Cx to 1587
+    Writing the y component field of the cell-centres Cy to 1587
+    Writing the z component field of the cell-centres Cz to 1587
+End
+
+--- cases/a04/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.91322072, Final residual = 0.0083048899, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.62201971, Final residual = 0.005061252, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.049776335, No Iterations 30
+GAMG:  Solving for p, Initial residual = 0.016347857, Final residual = 0.00076487682, No Iterations 20
+time step continuity errors : sum local = 0.039626173, global = -0.0068153707, cumulative = -0.0068153707
+smoothSolver:  Solving for omega, Initial residual = 0.029337312, Final residual = 0.00011847258, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0062877752, No Iterations 2
+ExecutionTime = 0.41 s  ClockTime = 1 s
+...
+Time = 887
+smoothSolver:  Solving for Ux, Initial residual = 4.4752089e-09, Final residual = 1.8311725e-11, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 4.2797707e-08, Final residual = 1.3327684e-10, No Iterations 2
+GAMG:  Solving for p, Initial residual = 8.0192406e-08, Final residual = 9.9171334e-09, No Iterations 8
+GAMG:  Solving for p, Initial residual = 1.1155427e-08, Final residual = 9.3315048e-09, No Iterations 1
+time step continuity errors : sum local = 3.968803e-09, global = -6.7577848e-10, cumulative = -0.0077336407
+smoothSolver:  Solving for omega, Initial residual = 1.4162002e-07, Final residual = 7.2736318e-12, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 7.9921556e-07, Final residual = 4.8972679e-11, No Iterations 2
+ExecutionTime = 128.94 s  ClockTime = 354 s
+SIMPLE solution converged in 887 iterations
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 887
+    Writing the x component field of the cell-centres Cx to 887
+    Writing the y component field of the cell-centres Cy to 887
+    Writing the z component field of the cell-centres Cz to 887
+End
+
+--- cases/a06/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.9132481, Final residual = 0.0091066619, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.70714125, Final residual = 0.006731322, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.045843173, No Iterations 30
+GAMG:  Solving for p, Initial residual = 0.017562042, Final residual = 0.00081985756, No Iterations 20
+time step continuity errors : sum local = 0.039169308, global = -0.0067963431, cumulative = -0.0067963431
+smoothSolver:  Solving for omega, Initial residual = 0.028235148, Final residual = 0.00010537188, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0059035257, No Iterations 2
+ExecutionTime = 0.4 s  ClockTime = 1 s
+...
+Time = 393
+smoothSolver:  Solving for Ux, Initial residual = 4.8301213e-07, Final residual = 1.2140192e-08, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 9.8077953e-07, Final residual = 4.7835454e-08, No Iterations 2
+GAMG:  Solving for p, Initial residual = 4.8560859e-07, Final residual = 2.4088596e-08, No Iterations 8
+GAMG:  Solving for p, Initial residual = 7.0806925e-08, Final residual = 9.7565931e-09, No Iterations 8
+time step continuity errors : sum local = 6.2202236e-09, global = 1.4580033e-09, cumulative = 0.003616469
+smoothSolver:  Solving for omega, Initial residual = 4.2004398e-09, Final residual = 6.6011581e-11, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 2.5556338e-08, Final residual = 6.2871266e-10, No Iterations 2
+ExecutionTime = 47.12 s  ClockTime = 115 s
+SIMPLE solution converged in 393 iterations
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 393
+    Writing the x component field of the cell-centres Cx to 393
+    Writing the y component field of the cell-centres Cy to 393
+    Writing the z component field of the cell-centres Cz to 393
+End
+
+--- cases/a08/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.91274017, Final residual = 0.0092891056, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.75973666, Final residual = 0.0076044245, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.040891108, No Iterations 30
+GAMG:  Solving for p, Initial residual = 0.017532672, Final residual = 0.00086151708, No Iterations 20
+time step continuity errors : sum local = 0.041398774, global = -0.0075473123, cumulative = -0.0075473123
+smoothSolver:  Solving for omega, Initial residual = 0.027335775, Final residual = 9.6256867e-05, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0053182599, No Iterations 2
+ExecutionTime = 0.35 s  ClockTime = 1 s
+...
+Time = 442
+smoothSolver:  Solving for Ux, Initial residual = 5.3430876e-07, Final residual = 1.390043e-08, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 9.9257537e-07, Final residual = 4.7442498e-08, No Iterations 2
+GAMG:  Solving for p, Initial residual = 4.3406007e-07, Final residual = 2.1624237e-08, No Iterations 9
+GAMG:  Solving for p, Initial residual = 7.302857e-08, Final residual = 9.5995755e-09, No Iterations 7
+time step continuity errors : sum local = 8.7111878e-09, global = 2.9452295e-09, cumulative = -0.0097969107
+smoothSolver:  Solving for omega, Initial residual = 5.1395787e-09, Final residual = 6.1686506e-11, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 3.7179965e-08, Final residual = 5.6294819e-10, No Iterations 2
+ExecutionTime = 52.53 s  ClockTime = 155 s
+SIMPLE solution converged in 442 iterations
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 442
+    Writing the x component field of the cell-centres Cx to 442
+    Writing the y component field of the cell-centres Cy to 442
+    Writing the z component field of the cell-centres Cz to 442
+End
+
+--- cases/a10/log.simpleFoam (first and last iteration) ---
+Time = 1
+
+smoothSolver:  Solving for Ux, Initial residual = 0.91182182, Final residual = 0.0091573942, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 0.79560013, Final residual = 0.0079297944, No Iterations 2
+GAMG:  Solving for p, Initial residual = 1, Final residual = 0.046194373, No Iterations 28
+GAMG:  Solving for p, Initial residual = 0.018707724, Final residual = 0.00090029521, No Iterations 19
+time step continuity errors : sum local = 0.041140365, global = 0.0073673034, cumulative = 0.0073673034
+smoothSolver:  Solving for omega, Initial residual = 0.026645524, Final residual = 9.0718144e-05, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 1, Final residual = 0.0048545573, No Iterations 2
+ExecutionTime = 0.38 s  ClockTime = 1 s
+...
+Time = 555
+smoothSolver:  Solving for Ux, Initial residual = 4.6576686e-07, Final residual = 1.1722402e-08, No Iterations 2
+smoothSolver:  Solving for Uy, Initial residual = 9.8613114e-07, Final residual = 4.5345986e-08, No Iterations 2
+GAMG:  Solving for p, Initial residual = 2.9968682e-07, Final residual = 1.4893586e-08, No Iterations 10
+GAMG:  Solving for p, Initial residual = 5.6730088e-08, Final residual = 8.1605368e-09, No Iterations 6
+time step continuity errors : sum local = 9.9773086e-09, global = 1.7860505e-09, cumulative = 0.0037820884
+smoothSolver:  Solving for omega, Initial residual = 6.2372245e-09, Final residual = 6.7253104e-11, No Iterations 2
+smoothSolver:  Solving for k, Initial residual = 5.8819516e-08, Final residual = 8.6970547e-10, No Iterations 2
+ExecutionTime = 61.54 s  ClockTime = 186 s
+SIMPLE solution converged in 555 iterations
+writeCellCentres cellCentres write:
+    writing cell-centres field C to 555
+    Writing the x component field of the cell-centres Cx to 555
+    Writing the y component field of the cell-centres Cy to 555
+    Writing the z component field of the cell-centres Cz to 555
+End
+
+$ python3 scripts/postprocess.py cases .
+alpha  0.0 deg  CL 0.0000  CD 0.00797  L/D   0.0  iters 2500  y+ avg 46.5
+alpha  2.0 deg  CL 0.2131  CD 0.00831  L/D  25.6  iters 1587  y+ avg 46.4
+alpha  4.0 deg  CL 0.4255  CD 0.00935  L/D  45.5  iters 887  y+ avg 46.3
+alpha  6.0 deg  CL 0.6343  CD 0.01119  L/D  56.7  iters 393  y+ avg 46.1
+alpha  8.0 deg  CL 0.8368  CD 0.01387  L/D  60.3  iters 442  y+ avg 46.1
+alpha 10.0 deg  CL 1.0288  CD 0.01766  L/D  58.3  iters 555  y+ avg 46.1
+lift slope 0-6 deg: 0.1058/deg vs thin-airfoil 2*pi = 0.1097/deg  (-3.5 %)
+  [wall 4 s]
+
+$ python3 scripts/mesh_edges.py cases/a00 .
+mesh.json: 46800 cells, 58934 edges in the plot window
+  [wall 0 s]
+
+total wall 655 s  (mesh + 6 solves; post-processing was re-run once after a parser fix)

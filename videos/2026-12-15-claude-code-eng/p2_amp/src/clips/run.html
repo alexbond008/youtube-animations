@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../style.css"><body><div id="stage"></div>
+<script src="../lib.js"></script><script src="../data.js"></script><script>
+// p2_run: generic terminal replaying the real run, sped up. Command lines and tool output are the real ones (run/run.log); the findings are formatted from results.json.
+const { C, prog, pop, clamp, esc, f2 } = L, stage = document.getElementById('stage'), D = window.DATA, O = D.orig, F = D.fixed;
+window.DUR = 11.0;
+const PROMPT = "Here's a schematic of an audio amplifier, I have uploaded it. Convert it into a netlist, simulate it…";
+const nl = D.netlist.filter(l => !l.startsWith('+')), nLines = D.netlist.length + D.control.length;
+const sw = k => D.sweep_lines.find(l => l.includes(k));
+const drop = (O.gain_max_db - O.gain_82_db).toFixed(1), onset = Math.round(O.clip_onset_mv / 10) * 10, thd500 = O.levels[O.levels.length - 1].thd.toFixed(0);
+// [time, kind, text]  kinds: prompt | tool | out | say
+const S = [
+  [0.2, 'prompt', PROMPT],
+  [1.25, 'tool', 'Read(schematic.png)'], [1.85, 'out', '1 image: common-emitter stage, 2N3904, 9 V supply, 12 parts'],
+  [2.3, 'tool', 'Write(amp.cir)'], [2.75, 'out', nl[3]], [2.9, 'out', nl[6]], [3.05, 'out', `… ${nLines} lines`],
+  [3.5, 'tool', 'Bash(ngspice -b amp.cir)', `${D.ngspice.split(':')[0].trim()} · open-source circuit simulator`],
+  [4.2, 'out', D.log.orig.g1k], [4.45, 'out', D.log.orig.g82], [4.7, 'out', D.log.orig.f3], [4.95, 'out', D.log.orig.vmax], [5.2, 'out', D.log.orig.thd],
+  [5.8, 'tool', 'Bash(python3 simulate.py)'], [6.45, 'out', sw('CIN= 100n')], [6.7, 'out', sw('CIN=   1u')], [6.95, 'out', sw('CIN= 2.2u')], [7.2, 'out', sw('-> fix')],
+  [7.9, 'say', `Gain <b>×${O.gain_1k_vv.toFixed(1)}</b> (${O.gain_1k_db.toFixed(1)} dB) at 1 kHz`],
+  [8.45, 'say2', `Bass is cut: <b>−3 dB at ${O.f_low_3db.toFixed(0)} Hz</b>, low E (82 Hz) is ${drop} dB down`],
+  [9.0, 'say2', `Clips above <b>≈ ${onset} mV</b> in (500 mV → ${thd500} % THD)`],
+  [9.6, 'say3', `Wrong part: <b>CIN = 100 nF</b> → use <b>${D.fix_cin.replace('u', ' µF')}</b> (−3 dB at ${F.f_low_3db.toFixed(0)} Hz)`],
+];
+const SPIN = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+window.draw = t => {
+  const rows = S.map(([t0, kind, txt, note], i) => { if (t < t0) return '';
+    const a = prog(t, t0, t0 + 0.14), next = S.slice(i + 1).find(s => s[1] !== 'out' || true), busy = kind === 'tool' && t < (S[i + 1] ? S[i + 1][0] : 1e9);
+    if (kind === 'prompt') { const n = Math.floor(clamp((t - t0) / 0.85) * txt.length);
+      return `<div style="height:52px;line-height:52px;white-space:pre;background:#1D1D22;border-radius:10px;padding:0 18px;margin:0 -18px 6px"><span style="color:${C.sub}">&gt; </span>${esc(txt.slice(0, n))}${n < txt.length ? `<span style="background:${C.acc};color:${C.acc}">█</span>` : ''}</div>`; }
+    if (kind === 'tool') return `<div style="height:36px;line-height:36px;white-space:pre;margin-top:12px;opacity:${a}"><span style="color:${busy ? C.acc : C.green}">${busy ? SPIN[Math.floor(t * 12) % 10] : '●'}</span> <span style="font-weight:500">${esc(txt.split('(')[0])}</span><span style="color:${C.sub}">(</span>${esc(txt.slice(txt.indexOf('(') + 1, -1))}<span style="color:${C.sub}">)</span>${note ? `<span style="color:${C.sub};font-size:22px">   ${esc(note)}</span>` : ''}</div>`;
+    if (kind === 'out') { const first = S[i - 1][1] === 'tool'; let h = esc(txt);
+      h = h.replace(/(THD: [\d.]+ %)/, `<span style="color:${C.acc}">$1</span>`).replace(/(=\s+)(-?\d\.\d+e[+-]\d+)/, `$1<span style="color:${C.text}">$2</span>`).replace(/(-&gt; fix: .*)/, `<span style="color:${C.green};font-weight:500">$1</span>`).replace(/(f\(-3dB\)=\s*[\d.]+ Hz)/, `<span style="color:${C.text}">$1</span>`);
+      return `<div style="height:33px;line-height:33px;white-space:pre;overflow:hidden;text-overflow:ellipsis;color:${C.sub};opacity:${a}"><span style="color:#55555E;display:inline-block;width:62px;text-align:right;padding-right:14px">${first ? '⎿' : ''}</span>${h}</div>`; }
+    const n = clamp((t - t0) / 0.4), hl = kind === 'say3', pulse = hl ? 0.16 + 0.08 * Math.sin((t - t0) * 6) : 0;
+    return `<div style="height:42px;line-height:42px;white-space:pre;margin-top:${kind === 'say' ? 14 : 0}px;font-family:Inter;font-weight:600;font-size:29px;clip-path:inset(0 ${f2(100 - n * 100)}% 0 0);${hl ? `background:rgba(217,119,87,${f2(pulse)});border-radius:8px;margin-left:-14px;padding-left:14px` : ''}"><span class="mono" style="color:${kind === 'say' ? C.text : 'transparent'}">● </span>${txt.replace(/<b>/g, `<b style="color:${C.acc};font-weight:800">`)}</div>`; }).join('');
+  stage.innerHTML = `<div class="card mono" style="left:110px;top:50px;width:1700px;height:980px;background:#101013;font-size:24px;overflow:hidden">
+    <div style="height:58px;display:flex;align-items:center;gap:10px;padding:0 24px;border-bottom:1px solid ${C.line}"><i style="width:15px;height:15px;border-radius:50%;background:#3A3A42"></i><i style="width:15px;height:15px;border-radius:50%;background:#3A3A42"></i><i style="width:15px;height:15px;border-radius:50%;background:#3A3A42"></i>
+      <div style="flex:1;text-align:center;color:${C.sub};font-size:23px;margin-right:70px">claude — terminal</div></div>
+    <div style="padding:22px 52px">${rows}</div></div>`;
+};
+draw(0);
+</script>

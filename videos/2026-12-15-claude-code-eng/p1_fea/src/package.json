@@ -1,0 +1,16 @@
+{
+  "name": "p1-fea",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "render": "node build.mjs && node record.mjs all"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.1.0",
+    "@fontsource/jetbrains-mono": "^5.1.0",
+    "esbuild": "^0.24.0",
+    "playwright-core": "^1.49.0",
+    "three": "^0.170.0"
+  }
+}

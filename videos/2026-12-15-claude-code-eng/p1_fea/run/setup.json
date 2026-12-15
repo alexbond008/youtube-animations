@@ -1,0 +1,14 @@
+{
+ "fixed_faces": [
+  "Face19",
+  "Face20",
+  "Face21",
+  "Face22"
+ ],
+ "nodes": 44309,
+ "tets": 23719,
+ "surface_tris": 12548,
+ "char_len_max": 2.0,
+ "char_len_min": 0.6,
+ "inp": "ccx/FEMMeshGmsh.inp"
+}

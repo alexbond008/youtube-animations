@@ -1,0 +1,10 @@
+FoamFile { version 2.0; format ascii; class volScalarField; object k; }
+// free-stream turbulence intensity 0.1 %: k = 1.5 (U I)^2
+dimensions [0 2 -2 0 0 0 0];
+internalField uniform 3.75e-3;
+boundaryField
+{
+    airfoil      { type kqRWallFunction; value uniform 3.75e-3; }
+    farfield     { type inletOutlet; inletValue uniform 3.75e-3; value uniform 3.75e-3; }
+    frontAndBack { type empty; }
+}

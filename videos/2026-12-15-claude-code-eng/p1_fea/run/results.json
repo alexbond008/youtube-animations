@@ -1,0 +1,99 @@
+{
+ "part": "bracket.step",
+ "material": {
+  "name": "steel",
+  "E_MPa": 210000,
+  "nu": 0.3,
+  "rho_kg_m3": 7850
+ },
+ "mesh": {
+  "mesher": "gmsh (FreeCAD FEM workbench)",
+  "element": "C3D10 (2nd-order tetrahedra)",
+  "nodes": 44309,
+  "elements": 23719,
+  "surface_triangles": 12548,
+  "char_len_mm": [
+   0.6,
+   2.0
+  ]
+ },
+ "fixed": {
+  "faces": [
+   "Face19",
+   "Face20",
+   "Face21",
+   "Face22"
+  ],
+  "what": "cylindrical walls of the 4 base bolt holes (M4 clearance)",
+  "fixed_nodes": 780
+ },
+ "solver": "CalculiX 2.23 *FREQUENCY, 6 modes",
+ "operating": {
+  "rpm": 3000.0,
+  "hz": 50.0,
+  "band_hz": [
+   40.0,
+   60.0
+  ],
+  "band_pct": 20
+ },
+ "modes": [
+  {
+   "mode": 1,
+   "freq_hz": 592.73,
+   "ratio_to_operating": 11.85,
+   "within_20pct": false
+  },
+  {
+   "mode": 2,
+   "freq_hz": 1567.24,
+   "ratio_to_operating": 31.34,
+   "within_20pct": false
+  },
+  {
+   "mode": 3,
+   "freq_hz": 2166.06,
+   "ratio_to_operating": 43.32,
+   "within_20pct": false
+  },
+  {
+   "mode": 4,
+   "freq_hz": 2766.38,
+   "ratio_to_operating": 55.33,
+   "within_20pct": false
+  },
+  {
+   "mode": 5,
+   "freq_hz": 5136.04,
+   "ratio_to_operating": 102.72,
+   "within_20pct": false
+  },
+  {
+   "mode": 6,
+   "freq_hz": 6956.98,
+   "ratio_to_operating": 139.14,
+   "within_20pct": false
+  }
+ ],
+ "frequencies_hz": [
+  592.73,
+  1567.24,
+  2166.06,
+  2766.38,
+  5136.04,
+  6956.98
+ ],
+ "verdict": "clear",
+ "modes_within_band": [],
+ "nearest_mode_hz": 592.73,
+ "nearest_ratio": 11.85,
+ "hand_check": {
+  "formula": "f1 = (1.875^2 / (2*pi)) * sqrt(E*t^2 / (12*rho)) / L^2, clamped-free strip, t = 3 mm",
+  "upper_rigid_base_L_55mm_hz": 828.6,
+  "lower_clamped_at_first_bolt_row_L_71.5mm_hz": 490.3,
+  "fe_mode1_hz": 592.7,
+  "inside_bounds": true,
+  "note": "FE mode 1 is the wall rocking about the bend (y-dominant). The base flexes between the bolt rows and the bore removes stiffness, so it sits below the rigid-base value and above the long-strip value."
+ },
+ "caveat": "Bare bracket only. The motor's mass is not modelled; bolting a ~0.3 kg motor to the wall would lower these frequencies."
+}

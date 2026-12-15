@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="../style.css"><body><div id="stage"></div>
+<script src="../lib.js"></script><script src="../data.js"></script><script>
+// p2_plots: three real results, each labelled on landing: Gain (1.5 s) -> Frequency response (5.5 s) -> Clipping (10 s). Data: original circuit (CIN 100 nF).
+const { C, prog, pop, clamp, f2, bodeGeom, bodeFrame, waveGeom, waveFrame, curve, pathEl, dotEl, interp, clipSegments } = L, stage = document.getElementById('stage'), D = window.DATA, O = D.orig;
+window.DUR = 13.0;
+const W = 1640, H = 716, T = D.t_ms;
+const lv = mv => O.levels.find(l => l.mv === mv);
+const sineIn = mv => T.map(t => mv / 1000 * Math.sin(2 * Math.PI * t));
+const B1 = [0, 4.55], B2 = [4.55, 9.15], B3 = [9.15, 99];
+const fade = (t, [a, b]) => clamp((t - a) / 0.12) * clamp((b - t) / 0.12);
+const title = (t, t0, n, txt) => { const p = pop(t, t0, 0.36); return `<div class="abs" style="left:100px;top:46px;display:flex;align-items:center;gap:26px;opacity:${p.a};transform:scale(${p.s});transform-origin:0 50%">
+  <div style="width:76px;height:76px;border-radius:50%;background:${C.acc};color:#0E0E10;font-weight:800;font-size:46px;display:flex;align-items:center;justify-content:center">${n}</div><div style="font-weight:800;font-size:74px;letter-spacing:-1px">${txt}</div></div>`; };
+const chip = (t, t0, x, y, html, col = C.line, anchor = 'left') => { const p = pop(t, t0); return `<div class="card" style="${anchor}:${x}px;top:${y}px;padding:16px 28px;font-size:34px;font-weight:700;white-space:nowrap;opacity:${p.a};transform:scale(${p.s});border-color:${col}">${html}</div>`; };
+const mono = (s, col = C.text) => `<span class="mono" style="font-weight:500;color:${col}">${s}</span>`;
+const scanDot = (A, xs, ys, t, t0, col, per = 2.4) => { if (t < t0) return ''; const u = ((t - t0) / per) % 1, x = u * A.tmax; return dotEl([A.x(x), A.y(interp(xs, ys, x))], col, 10); };
+const steps = t => `<div class="abs" style="right:100px;top:70px;display:flex;gap:14px">${[B1, B2, B3].map(([a, b]) => `<i style="width:${t >= a && t < b ? 64 : 22}px;height:12px;border-radius:6px;background:${t >= a && t < b ? C.acc : '#34343C'}"></i>`).join('')}</div>`;
+window.draw = t => {
+  let h = steps(t);
+  const card = inner => `<div class="card" style="left:100px;top:170px;width:1720px;height:820px;overflow:hidden"><svg class="abs" style="left:36px;top:46px" width="${W}" height="${H}">${inner}</svg></div>`;
+  if (t < B1[1]) { // ---- 1. gain: 100 mV in vs out
+    const A = waveGeom(W, H, { tmax: 2, vr: [-1.6, 1.6] }), l = lv(100), vin = sineIn(100);
+    const ci = curve(T, vin, A.x, A.y, prog(t, 0.3, 1.3, 'io')), co = curve(T, l.vout, A.x, A.y, prog(t, 1.5, 2.7, 'io'));
+    h += `<div style="opacity:${fade(t, B1)}">` + card(waveFrame(A, { vstep: 0.5, fs: 24 }) + pathEl(ci.d, C.blue, 6) + pathEl(co.d, C.acc, 7) +
+      (t < 1.3 && t > 0.3 ? dotEl(ci.tip, C.blue) : '') + (t > 1.5 && t < 2.7 ? dotEl(co.tip, C.acc) : '') + scanDot(A, T, l.vout, t, 2.7, C.acc) + scanDot(A, T, vin, t, 2.7, C.blue)) +
+      title(t, 1.5, 1, 'Gain') +
+      chip(t, 0.9, 250, 430, `in ${mono('100 mV', C.blue)}`, C.blue) + chip(t, 2.3, 520, 246, `out ${mono(l.vmax.toFixed(2) + ' V', C.acc)}`, C.acc) +
+      `<div class="card" style="right:150px;top:626px;padding:22px 40px;text-align:center;opacity:${pop(t, 2.9).a};transform:scale(${pop(t, 2.9).s});border-color:${C.acc};border-width:2px"><div style="font-weight:800;font-size:112px;color:${C.acc};line-height:1.05">×${O.gain_1k_vv.toFixed(1)}</div>
+        <div class="mono" style="font-size:36px;font-weight:500;margin-top:6px">${O.gain_1k_db.toFixed(1)} dB <span style="color:${C.sub}">at 1 kHz</span></div></div></div>`; }
+  if (t >= B2[0] - 0.12 && t < B2[1]) { // ---- 2. frequency response 20 Hz .. 20 kHz
+    const A = bodeGeom(W, H, { yr: [-2, 26] }), u = prog(t, 5.5, 7.6, 'io'), c = curve(O.bode.f, O.bode.db, A.x, A.y, u), f3 = O.f_low_3db, g3 = O.gain_max_db - 3;
+    const m3 = prog(t, 7.7, 8.0), mE = prog(t, 8.3, 8.6), pulse = 10 + 3 * Math.sin(t * 8);
+    h += `<div style="opacity:${fade(t, B2)}">` + card(bodeFrame(A, { fs: 24, shade: [82, 1200], shadeA: prog(t, 4.9, 5.3), shadeLabel: 'guitar notes  82 Hz – 1.2 kHz' }) + pathEl(c.d, C.acc, 7) +
+      (u > 0 && u < 1 ? dotEl(c.tip, C.acc, 11) : '') +
+      `<g opacity="${m3}"><line x1="${f2(A.x(f3))}" x2="${f2(A.x(f3))}" y1="${f2(A.y(g3))}" y2="${A.m.t + A.ph}" stroke="${C.red}" stroke-width="4" stroke-dasharray="12 9"/>${dotEl([A.x(f3), A.y(g3)], C.red, pulse)}</g>` +
+      `<g opacity="${mE}">${dotEl([A.x(82), A.y(O.gain_82_db)], C.amber, pulse)}</g>`) + title(t, 5.5, 2, 'Frequency response') +
+      chip(t, 7.7, 136 + A.x(f3) + 26, 560, `${mono('−3 dB', C.red)} at ${mono(f3.toFixed(0) + ' Hz', C.red)}`, C.red) +
+      chip(t, 8.3, 136 + A.x(82) + 30, 700, `low E, 82 Hz: ${mono('−' + (O.gain_max_db - O.gain_82_db).toFixed(1) + ' dB', C.amber)}`, C.amber) + `</div>`; }
+  if (t >= B3[0] - 0.12) { // ---- 3. clipping: 500 mV in
+    const A = waveGeom(W, H, { tmax: 2, vr: [-7, 7] }), l = lv(500), vin = sineIn(500), ideal = vin.map(v => -v * O.gain_1k_vv);
+    const ci = curve(T, vin, A.x, A.y, prog(t, 9.3, 9.9, 'io')), co = curve(T, l.vout, A.x, A.y, prog(t, 9.5, 10.4, 'io')), cg = curve(T, ideal, A.x, A.y, 1);
+    const segs = clipSegments(T, l.vout), mk = prog(t, 10.5, 10.9), flash = 0.75 + 0.25 * Math.sin(t * 9);
+    const red = segs.map(s => `<path d="M ${f2(A.x(T[s.i0]))} ${f2(A.y(s.side > 0 ? l.vmax : l.vmin) + (s.side > 0 ? -16 : 16))} L ${f2(A.x(T[s.i0] + (T[s.i1] - T[s.i0]) * mk))} ${f2(A.y(s.side > 0 ? l.vmax : l.vmin) + (s.side > 0 ? -16 : 16))}" stroke="${C.red}" stroke-width="11" stroke-linecap="round" opacity="${mk > 0 ? flash : 0}"/>`).join('');
+    h += `<div style="opacity:${fade(t, B3)}">` + card(waveFrame(A, { vstep: 2, fs: 24 }) + `<g opacity="${prog(t, 10.4, 10.7) * 0.8}">${pathEl(cg.d, C.sub, 3, 'stroke-dasharray="10 10"')}</g>` + pathEl(ci.d, C.blue, 5) + pathEl(co.d, C.acc, 7) + red +
+      scanDot(A, T, l.vout, t, 10.4, C.acc)) + title(t, 10.0, 3, 'Clipping') +
+      chip(t, 9.7, 250, 436, `in ${mono('500 mV', C.blue)}`, C.blue) + chip(t, 10.7, 636, 218, `<span style="color:${C.sub}">what ×${O.gain_1k_vv.toFixed(1)} should give</span>`, C.line) +
+      chip(t, 11.2, 150, 232, `flattened: ${mono('THD ' + l.thd.toFixed(1) + ' %', C.red)}`, C.red, 'right') +
+      chip(t, 11.8, 150, 850, `clean up to ≈ ${mono(Math.round(O.clip_onset_mv / 10) * 10 + ' mV', C.green)} in`, C.green, 'right') + `</div>`; }
+  stage.innerHTML = h;
+};
+draw(0);
+</script>
